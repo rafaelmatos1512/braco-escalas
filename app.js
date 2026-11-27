@@ -965,7 +965,7 @@ function renderScaleChords(hf, sp) {
   const campo = sp.length === 7;
   const chords = hf.map(c => {
     const t = CHORD_TYPES[c.type], rn = c.rn || c.chord.replace(/[m°+]$/, '');
-    return { name: c.chord, roman: c.roman, rootPc: c.notes[0], pcs: c.notes, names: spellChordFromRoot(rn, t.iv, t.letters), v: bestVoicing(c.notes[0], c.type) };
+    return { name: c.chord, roman: c.roman, rootPc: c.notes[0], pcs: c.notes, names: spellChordFromRoot(rn, t.iv, t.letters), v: scaleVoicing(c.notes[0], c.type) };
   });
   box.innerHTML = (campo ? `<h3>Acordes desta escala (campo harmônico)</h3><p class="hint">São os 7 acordes que combinam com a escala ${esc(sp[0] + ' ' + state.scale)}. `
     : state.scale === 'Blues' ? `<h3>Acordes do blues</h3><p class="hint">No blues em ${esc(sp[0])} se usam estes 3 acordes com sétima (I7, IV7 e V7), os mesmos do blues de 12 compassos. A escala Blues serve para solar em cima de todos eles. `
@@ -996,7 +996,7 @@ function renderEscalas() {
   if (state.schordKey !== state.root + '|' + state.scale + '|' + state.sharps) { state.schordKey = state.root + '|' + state.scale + '|' + state.sharps; state.schord = null; }
   const sch = hf && state.schord != null ? hf[state.schord] : null;
   // acorde escolhido: o braço mostra a mesma forma do desenho (não as notas dele espalhadas pelo braço todo)
-  const schV = sch && bestVoicing(sch.notes[0], sch.type);
+  const schV = sch && scaleVoicing(sch.notes[0], sch.type);
   const schNames = sch && nameMap(sch.notes, spellChordFromRoot(sch.rn || sch.chord.replace(/[m°+]$/, '').replace(/7$/, ''), CHORD_TYPES[sch.type].iv, CHORD_TYPES[sch.type].letters));
   drawBoard($('board'), state.frets, {
     inScale: new Set(notes), names: schNames || names, exact: schV ? schV.frets : null, hl: state.sel ? state.sel.notes : null, range: state.ereg && state.ereg !== 'all' ? state.ereg.split('-').map(Number) : null,
@@ -1166,6 +1166,15 @@ const memo = {};
 const voicingsOf = (rootPc, type) => memo[rootPc + ':' + type] || (memo[rootPc + ':' + type] = generateVoicings(rootPc, CHORD_TYPES[type].iv));
 const bestVoicing = (rootPc, type) => type === '5' ? powerChords(rootPc)[0]
   : (voicingsOf(rootPc, type).find(v => v.bassIsRoot) || voicingsOf(rootPc, type)[0]);
+// forma do acorde dentro da parte do braço escolhida em Escalas (a mais fácil que cabe; senão a mais próxima)
+function scaleVoicing(rootPc, type) {
+  if (!state.ereg || state.ereg === 'all') return bestVoicing(rootPc, type);
+  const [lo, hi] = state.ereg.split('-').map(Number);
+  const list = type === '5' ? powerChords(rootPc) : allPositions(rootPc, type, CHORD_TYPES[type].iv);
+  const fits = v => v.frets.every(f => f < 0 || (f === 0 ? lo === 0 : f >= lo && f <= hi));
+  const dist = v => Math.max(0, lo - v.minF) + Math.max(0, v.maxF - hi);
+  return list.find(fits) || [...list].sort((a, b) => dist(a) - dist(b))[0] || bestVoicing(rootPc, type);
+}
 const strumV = v => { if (v) strum(v.frets); };
 const playBtn = (id, text) => `<button type="button" class="play" id="${id}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg><span>${text}</span></button>`;
 const SHOW_STEP = 40;
