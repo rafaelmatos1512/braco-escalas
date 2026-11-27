@@ -382,12 +382,12 @@ function renderProgressoes() {
   $('pDetail').querySelectorAll('[data-ar]').forEach(b => b.onclick = () => {
     stopProg(); const r = b.dataset.ar; let miss = 0;
     chords.forEach((x, i) => {
-      const f = r ? filterVoicings(chordPositions(x), { ...posFilter(), region: r })[0] : null;
-      if (r && !f) miss++;
+      let f = r ? filterVoicings(chordPositions(x), { ...posFilter(), region: r })[0] : null;
+      if (r && !f) { miss++; f = nearestInRegion(filterVoicings(chordPositions(x), posFilter()), r); }
       voiceSlot(i).set(f ? f.frets : null);
     });
     p.allReg = { k: progRegKey(), r }; p.pos = null;
-    if (ed) ed.msg = miss ? `${miss} acorde(s) não têm forma nessa parte e ficaram na forma normal.` : '';
+    if (ed) ed.msg = miss ? `${miss} acorde(s) não têm forma nessa parte e ficaram na forma mais perto dela.` : '';
     renderProgressoes();
   });
   if ($('pPlay')) $('pPlay').onclick = () => {
@@ -1134,9 +1134,9 @@ const fieldShapes = f => {
   const r = f.notes[0], k = state.fkind || 'normal';
   // braço inteiro (até a casa 24): a mais fácil primeiro, depois uma de cada região, subindo
   let list = k === 'pow' && powOk(f.type) ? powerChords(r) : k === 'pow' ? triadsOf(r, CHORD_TYPES[f.type].iv) : k === 'tri' ? triadsOf(r, CHORD_TYPES[f.type].iv) : allPositions(r, f.type, CHORD_TYPES[f.type].iv);
-  if (state.freg) list = filterVoicings(list, { region: state.freg, open: 'any', barre: 'any', bass: 'any', min: 0 });
+  if (state.freg) { const all = list; list = filterVoicings(list, { region: state.freg, open: 'any', barre: 'any', bass: 'any', min: 0 }); if (!list.length && all.length) { list = [nearestInRegion(all, state.freg)]; list.near = true; } }
   else if (k === 'normal' || k === 'ten') { const easy = voicingsOf(r, f.type).find(v => v.bassIsRoot); list = [easy, ...list.filter(v => v !== easy && (!easy || v.frets.join() !== easy.frets.join())).sort((a, b) => a.minF - b.minF)].filter(Boolean); }
-  const out = list.slice(0, state.fmore ? 24 : 8); out.total = list.length; return out;
+  const out = list.slice(0, state.fmore ? 24 : 8); out.total = list.length; out.near = list.near; return out;
 };
 const fieldOf = name => (state.fkind === 'ten' ? harmonicField7 : harmonicField)(state.root, name, state.sharps);
 function fieldDetail(f, where) {
@@ -1144,7 +1144,8 @@ function fieldDetail(f, where) {
   const cn = spellChordFromRoot(rootName, t.iv, t.letters), names = nameMap(f.notes, cn); // mesma grafia do campo (Bb em F maior)
   const shapes = fieldShapes(f);
   const more = shapes.total > 8 ? `<p class="morebtns"><span class="hint">${shapes.length} de ${shapes.total} formas</span><button type="button" class="link" id="fMoreShapes">${state.fmore ? 'Ver menos' : 'Ver mais formas'}</button></p>` : '';
-  const none = !shapes.length ? '<p class="hint">Nenhuma forma deste acorde nessa parte do braço. Escolha outra em <b>Tocar tudo em</b>.</p>' : '';
+  const none = !shapes.length ? '<p class="hint">Nenhuma forma deste acorde nessa parte do braço. Escolha outra em <b>Tocar tudo em</b>.</p>'
+    : shapes.near ? '<p class="hint">Este acorde não tem forma nessa parte do braço; aparece a forma mais perto dela.</p>' : '';
   return `<button type="button" class="close" id="fClose" aria-label="Fechar">✕</button>
     <p><b class="big">${f.chord}</b> — ${ptOf(rootName)}, ${t.label.toLowerCase()} · grau <b>${f.roman}</b> de ${where}</p>
     <p>Notas: <b>${cn.join(' - ')}</b></p>
@@ -1166,6 +1167,12 @@ const memo = {};
 const voicingsOf = (rootPc, type) => memo[rootPc + ':' + type] || (memo[rootPc + ':' + type] = generateVoicings(rootPc, CHORD_TYPES[type].iv));
 const bestVoicing = (rootPc, type) => type === '5' ? powerChords(rootPc)[0]
   : (voicingsOf(rootPc, type).find(v => v.bassIsRoot) || voicingsOf(rootPc, type)[0]);
+// sem forma começando na parte escolhida: a que começa mais perto dela (para não pular para o início do braço)
+const REG_FRETS = { '1': [0, 4], '2': [5, 8], '3': [9, 12], '4': [13, 24] };
+function nearestInRegion(list, r) {
+  const [lo, hi] = REG_FRETS[r] || [0, 24], d = v => Math.max(0, lo - v.minF, v.minF - hi);
+  return list.length ? [...list].sort((a, b) => d(a) - d(b))[0] : null;
+}
 // forma do acorde dentro da parte do braço escolhida em Escalas (a mais fácil que cabe; senão a mais próxima)
 function scaleVoicing(rootPc, type) {
   if (!state.ereg || state.ereg === 'all') return bestVoicing(rootPc, type);
