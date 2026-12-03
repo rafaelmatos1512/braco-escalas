@@ -73,8 +73,8 @@ test('tipos novos escritos certo (m(maj7), 7(b13), 7(#11), maj7(#11), 7(#5), 9su
   assert.equal(sp(10, '7b13'), 'Bb D F Ab Gb');
 });
 
-test('parte alta do braço em 3 pedaços (13–16, 17–20, 21–24): cada forma filtrada começa dentro do pedaço', () => {
-  for (const [r, lo, hi] of [['5', 13, 16], ['6', 17, 20], ['7', 21, 24]]) {
+test('parte alta do braço em 3 pedaços (13–16, 17–19, 20–24): cada forma filtrada começa dentro do pedaço', () => {
+  for (const [r, lo, hi] of [['5', 13, 16], ['6', 17, 19], ['7', 20, 24]]) {
     const list = filterVoicings(allPositions(0, 'maior', CHORD_TYPES.maior.iv), { region: r, open: 'any', barre: 'any', bass: 'any', min: 0 });
     assert.ok(list.length > 0, `Dó maior tem forma em ${lo}–${hi}`);
     for (const v of list) assert.ok(v.minF >= lo && v.minF <= hi && v.maxF <= 24);

@@ -1173,7 +1173,7 @@ const voicingsOf = (rootPc, type) => memo[rootPc + ':' + type] || (memo[rootPc +
 const bestVoicing = (rootPc, type) => type === '5' ? powerChords(rootPc)[0]
   : (voicingsOf(rootPc, type).find(v => v.bassIsRoot) || voicingsOf(rootPc, type)[0]);
 // parte alta do braço em 3 pedaços
-const REG_HIGH = [['5', 'Casas 13–16'], ['6', '17–20'], ['7', '21–24']];
+const REG_HIGH = [['5', 'Casas 13–16'], ['6', '17–19'], ['7', '20–24']];
 // sem forma começando na parte escolhida: a que começa mais perto dela (para não pular para o início do braço)
 function nearestInRegion(list, r) {
   const [lo, hi] = REGIONS[r] || [0, 24], d = v => Math.max(0, lo - v.minF, v.minF - hi);
