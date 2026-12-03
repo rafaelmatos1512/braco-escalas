@@ -61,7 +61,8 @@ export function generateVoicings(rootPc, iv) {
   return out.sort((a, b) => a.score - b.score);
 }
 
-const REGIONS = { '1': [0, 4], '2': [5, 8], '3': [9, 12], '4': [13, 24] };
+// '4' (13+) ficou para formas salvas antes; os botões usam 5, 6 e 7 (casas 13–16, 17–20, 21–24)
+export const REGIONS = { '1': [0, 4], '2': [5, 8], '3': [9, 12], '4': [13, 24], '5': [13, 16], '6': [17, 20], '7': [21, 24] };
 
 export function filterVoicings(list, f) {
   return list.filter(v => {

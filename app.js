@@ -4,7 +4,7 @@ import { midiAt, playNote, strum, sequence, schedule, stopAll, soundOn, setSound
 import { STRINGS as TSTR, nearestString, centsToString, tuneStatus, startMic, stopMic, micOn } from './tuner.js';
 import { createPlayer, GROOVES, GROOVE_ORDER, GROOVE_OF } from './backing.js';
 import * as api from './api.js';
-import { shapeOf, generateVoicings, filterVoicings, cagedShapes, hasCaged, neckPositions, allPositions, findVoicing, powerChords, stringSetTriads } from './chords.js';
+import { REGIONS, shapeOf, generateVoicings, filterVoicings, cagedShapes, hasCaged, neckPositions, allPositions, findVoicing, powerChords, stringSetTriads } from './chords.js';
 
 const $ = id => document.getElementById(id);
 const state = {
@@ -353,7 +353,7 @@ function renderProgressoes() {
         (kind === 'ten' ? '<p class="hint">Com tensão: cada acorde ganha notas a mais (7ª, 9ª), o som rico do jazz e da bossa. Em C maior, o C vira Cmaj7, o Am vira Am7 e o G (5º acorde do tom) vira G9. Os outros maiores viram maj7. No tom menor, o 5º acorde vira 7(b9) e o 7º vira 7, para não sair do tom.</p>'
           : kind === 'pow' ? '<p class="hint">Power chord: só a nota base e a quinta. Não é maior nem menor, por isso serve para os acordes maiores e menores. Som forte do rock. Diminutos e aumentados não têm essa quinta: ficam como tríade.</p>'
           : kind === 'tri' ? '<p class="hint">Tríade: o acorde em só 3 cordas, som leve. Acordes com sétima ou nona ficam só com as 3 notas principais.</p>' : '');
-      html += '<div class="roots preg"><b>Tocar tudo em:</b> ' + [['', 'Normal'], ['1', 'Início (1–4)'], ['2', 'Meio (5–8)'], ['3', 'Agudo (9–12)'], ['4', 'Mais agudo (13+)']]
+      html += '<div class="roots preg"><b>Tocar tudo em:</b> ' + [['', 'Normal'], ['1', 'Início (1–4)'], ['2', 'Meio (5–8)'], ['3', 'Agudo (9–12)'], ...REG_HIGH]
         .map(([k, l]) => `<button type="button" data-ar="${k}" class="${k === cur ? 'on' : ''}">${l}</button>`).join('') +
         '</div><p class="hint">Muda a forma de todos os acordes de uma vez para aquela parte do braço.</p>';
     }
@@ -444,7 +444,7 @@ function renderProgressoes() {
   $('pFiltSum').textContent = nAct ? `Mais filtros (${nAct} ligado${nAct > 1 ? 's' : ''})` : 'Mais filtros';
   let page = found.slice(0, p.posLimit);
   if (v && !page.includes(v) && found.includes(v)) page = [v, ...page.slice(0, -1)]; // a forma escolhida sempre aparece
-  $('pPosTools').innerHTML = '<b>Parte do braço:</b> ' + [['all', 'Todas'], ['1', 'Início (1–4)'], ['2', 'Meio (5–8)'], ['3', 'Agudo (9–12)'], ['4', 'Mais agudo (13+)']]
+  $('pPosTools').innerHTML = '<b>Parte do braço:</b> ' + [['all', 'Todas'], ['1', 'Início (1–4)'], ['2', 'Meio (5–8)'], ['3', 'Agudo (9–12)'], ...REG_HIGH]
     .map(([k, l]) => `<button type="button" data-r="${k}" class="${k === region ? 'on' : ''}">${l}</button>`).join('');
   $('pPosTools').querySelectorAll('button').forEach(b => b.onclick = () => {
     p.posRegion = b.dataset.r; p.posLimit = POS_PAGE; posHold();
@@ -967,10 +967,15 @@ function renderScaleChords(hf, sp) {
     const t = CHORD_TYPES[c.type], rn = c.rn || c.chord.replace(/[m°+]$/, '');
     return { name: c.chord, roman: c.roman, rootPc: c.notes[0], pcs: c.notes, names: spellChordFromRoot(rn, t.iv, t.letters), v: scaleVoicing(c.notes[0], c.type) };
   });
-  box.innerHTML = (campo ? `<h3>Acordes desta escala (campo harmônico)</h3><p class="hint">São os 7 acordes que combinam com a escala ${esc(sp[0] + ' ' + state.scale)}. `
+  const er = state.escreg || '';
+  box.innerHTML = seqCards(chords, state.schord) +
+    '<div class="roots preg"><b>Tocar tudo em:</b> ' + [['', 'Normal'], ['1', 'Início (1–4)'], ['2', 'Meio (5–8)'], ['3', 'Agudo (9–12)'], ...REG_HIGH]
+      .map(([k, l]) => `<button type="button" data-er="${k}" class="${k === er ? 'on' : ''}">${l}</button>`).join('') +
+    '</div><p class="hint">Muda a forma de todos os acordes de uma vez para aquela parte do braço. Normal: segue a <b>Parte do braço</b> escolhida acima.</p>' +
+    (campo ? `<h3>Acordes desta escala (campo harmônico)</h3><p class="hint">São os 7 acordes que combinam com a escala ${esc(sp[0] + ' ' + state.scale)}. `
     : state.scale === 'Blues' ? `<h3>Acordes do blues</h3><p class="hint">No blues em ${esc(sp[0])} se usam estes 3 acordes com sétima (I7, IV7 e V7), os mesmos do blues de 12 compassos. A escala Blues serve para solar em cima de todos eles. `
-    : `<h3>Acordes desta escala</h3><p class="hint">A ${esc(sp[0] + ' ' + state.scale)} tem ${sp.length} notas; cada uma tem o seu acorde. Eles vêm da escala ${state.scale.endsWith('Maior') ? 'Maior' : 'Menor'} de ${esc(sp[0])}, de onde a pentatônica sai (ela é essa escala sem 2 notas). `) + `Toque num acorde para ouvir e ver no braço a mesma forma do desenho; toque de novo para voltar à escala.</p>` +
-    seqCards(chords, state.schord);
+    : `<h3>Acordes desta escala</h3><p class="hint">A ${esc(sp[0] + ' ' + state.scale)} tem ${sp.length} notas; cada uma tem o seu acorde. Eles vêm da escala ${state.scale.endsWith('Maior') ? 'Maior' : 'Menor'} de ${esc(sp[0])}, de onde a pentatônica sai (ela é essa escala sem 2 notas). `) + `Toque num acorde para ouvir e ver no braço a mesma forma do desenho; toque de novo para voltar à escala.</p>`;
+  box.querySelectorAll('[data-er]').forEach(b => b.onclick = () => { state.escreg = b.dataset.er; keepScroll(renderEscalas); });
   box.querySelectorAll('.pc').forEach(b => b.onclick = () => {
     const i = +b.dataset.i, same = state.schord === i;
     state.schord = same ? null : i; state.sel = null;
@@ -1048,7 +1053,7 @@ function renderCampos() {
   const fk = state.fkind || 'normal', fr = state.freg || '';
   $('fOpts').innerHTML = '<div class="roots preg"><b>Desenho:</b> ' + [['normal', 'Normal'], ['ten', 'Com tensão (jazz)'], ['pow', 'Power chord (rock)'], ['tri', 'Tríade (3 cordas)']]
       .map(([k, l]) => `<button type="button" data-fk="${k}" class="${k === fk ? 'on' : ''}">${l}</button>`).join('') + '</div>' +
-    '<div class="roots preg"><b>Tocar tudo em:</b> ' + [['', 'Normal'], ['1', 'Início (1–4)'], ['2', 'Meio (5–8)'], ['3', 'Agudo (9–12)'], ['4', 'Mais agudo (13+)']]
+    '<div class="roots preg"><b>Tocar tudo em:</b> ' + [['', 'Normal'], ['1', 'Início (1–4)'], ['2', 'Meio (5–8)'], ['3', 'Agudo (9–12)'], ...REG_HIGH]
       .map(([k, l]) => `<button type="button" data-fr="${k}" class="${k === fr ? 'on' : ''}">${l}</button>`).join('') + '</div>' +
     (fk === 'ten' ? '<p class="hint">Com tensão: cada acorde ganha a sétima (vira tétrade, acorde de 4 notas), como no jazz e na bossa (Cmaj7, Dm7, G7…).</p>'
       : fk === 'pow' ? '<p class="hint">Power chord: só a nota base e a quinta, o som forte do rock. Diminutos e aumentados não têm essa quinta, por isso ficam como tríade.</p>'
@@ -1167,14 +1172,20 @@ const memo = {};
 const voicingsOf = (rootPc, type) => memo[rootPc + ':' + type] || (memo[rootPc + ':' + type] = generateVoicings(rootPc, CHORD_TYPES[type].iv));
 const bestVoicing = (rootPc, type) => type === '5' ? powerChords(rootPc)[0]
   : (voicingsOf(rootPc, type).find(v => v.bassIsRoot) || voicingsOf(rootPc, type)[0]);
+// parte alta do braço em 3 pedaços
+const REG_HIGH = [['5', 'Casas 13–16'], ['6', '17–20'], ['7', '21–24']];
 // sem forma começando na parte escolhida: a que começa mais perto dela (para não pular para o início do braço)
-const REG_FRETS = { '1': [0, 4], '2': [5, 8], '3': [9, 12], '4': [13, 24] };
 function nearestInRegion(list, r) {
-  const [lo, hi] = REG_FRETS[r] || [0, 24], d = v => Math.max(0, lo - v.minF, v.minF - hi);
+  const [lo, hi] = REGIONS[r] || [0, 24], d = v => Math.max(0, lo - v.minF, v.minF - hi);
   return list.length ? [...list].sort((a, b) => d(a) - d(b))[0] : null;
 }
 // forma do acorde dentro da parte do braço escolhida em Escalas (a mais fácil que cabe; senão a mais próxima)
 function scaleVoicing(rootPc, type) {
+  if (state.escreg) {
+    const list = type === '5' ? powerChords(rootPc) : allPositions(rootPc, type, CHORD_TYPES[type].iv);
+    const f = filterVoicings(list, { region: state.escreg, open: 'any', barre: 'any', bass: 'any', min: 0 });
+    return f[0] || nearestInRegion(list, state.escreg) || bestVoicing(rootPc, type);
+  }
   if (!state.ereg || state.ereg === 'all') return bestVoicing(rootPc, type);
   const [lo, hi] = state.ereg.split('-').map(Number);
   const list = type === '5' ? powerChords(rootPc) : allPositions(rootPc, type, CHORD_TYPES[type].iv);
