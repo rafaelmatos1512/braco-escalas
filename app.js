@@ -344,6 +344,7 @@ function renderProgressoes() {
     if (ed) html += `<div class="eact"><span>Acorde escolhido: <b>${p.step + 1}º — ${c.name}</b></span>` +
       '<button type="button" id="eLeft">← Mover</button><button type="button" id="eRight">Mover →</button>' +
       '<button type="button" id="eDup">Repetir</button><button type="button" id="eRm" class="danger">Tirar</button></div>';
+    html += '<div id="pBoardSlot"></div>'; // o braço vem logo abaixo dos acordes
     html += playRow;
     if (chords.length) {
       const rk = progRegKey(), cur = p.allReg && p.allReg.k === rk ? p.allReg.r : '';
@@ -367,7 +368,9 @@ function renderProgressoes() {
   }
   if (!cur.mine && !ed) html += '<p><button type="button" class="link" id="pCustom">Personalizar esta progressão (pôr, tirar ou trocar acordes)</button></p><p class="hint">A pronta continua igual. A sua versão fica guardada em <b>As minhas</b>, no alto da lista.</p>';
   if (!ed && chords.length) html += '<p>' + playBtn('pBase', 'Tocar como base') + ' <span class="hint">Abre a tela Base com esta progressão, no mesmo tom e com as formas que você escolheu.</span></p>';
+  const pbb = $('pBoardBox'); $('pEditor').after(pbb); // tira o braço de dentro antes de redesenhar
   $('pDetail').innerHTML = html;
+  if ($('pBoardSlot')) $('pBoardSlot').replaceWith(pbb);
   if ($('pBase')) $('pBase').onclick = () => {
     stopProg(); const b = state.b, mine = cur.mine && p.src === 'mine';
     Object.assign(b, { key: p.key, mode: p.mode, src: mine ? 'mine' : 'ready', idx: p.idx, mine: p.mine, which: mine ? 'mine' : 'ready', msg: '',
@@ -623,8 +626,11 @@ function renderBase() {
     }).join('');
     $('bList').querySelectorAll('.pcard').forEach(x => x.onclick = () => { b.src = 'ready'; b.idx = +x.dataset.i; b.link = null; baseChanged(); });
   }
-  if (!b.playing) b.cur = 0;
-  const chips = chords.map((c, i) => `<div class="bchip${c.inField === false ? ' out' : ''}${b.playing && i === b.cur ? ' on' : ''}">` +
+  // parou: o desenho fica no acorde em que parou (Agora e Em seguida); trocou de progressão ou tom: volta ao 1º
+  const bk = name + '|' + b.key + '|' + b.mode;
+  if (b.curKey !== bk || b.cur >= chords.length) b.cur = 0;
+  b.curKey = bk;
+  const chips = chords.map((c, i) => `<div class="bchip${c.inField === false ? ' out' : ''}${(b.playing || b.cur) && i === b.cur ? ' on' : ''}">` +
     (b.hide ? '<b>?</b><small>' + (i + 1) + 'º acorde</small>' : `<b>${c.name}</b><small>${c.roman}</small>`) + '</div>').join('');
   $('bPlayer').innerHTML = `<div class="bcols"><div class="bleft"><div class="bnow"><span class="big">${b.hide ? `Em ${keyName} ${b.mode}` : esc(name) + ' em ' + keyName + ' ' + b.mode}</span>` +
     (b.playing ? STOP_BTN.replace('id="pPlay"', 'id="bPlay"') : playBtn('bPlay', 'Tocar')) + '</div>' +
