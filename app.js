@@ -421,7 +421,7 @@ function renderProgressoes() {
   else $('pEditor').innerHTML = '';
 
   const show = !!c;
-  ['board3', 'pPositions', 'pPosHint', 'pPosTools', 'pPosMore'].forEach(id => $(id).hidden = !show);
+  ['pBoardBox', 'pPositions', 'pPosHint', 'pPosTools', 'pPosMore'].forEach(id => $(id).hidden = !show);
   $('pPosTitle').hidden = !show;
   if (!show) return;
   const t = CHORD_TYPES[c.type], shown = labelMap(c.pcs, c.names, t, p.labels);
@@ -567,7 +567,7 @@ function startBase() {
   if (b.player) b.player.stop();
   stopProg(); pararGravacao(); // uma coisa tocando por vez: a barra embaixo mostra só uma
   const { chords, name } = baseChords();
-  b.msg = ''; b.cur = 0; b.nome = name;
+  b.msg = ''; b.cur = 0; b.nome = name; b.played = true;
   b.player = createPlayer({ chords: chords.map(c => ({ frets: c.v.frets, rootPc: c.rootPc, iv: CHORD_TYPES[c.type].iv })), bpm: b.bpm, bars: b.bars, groove: b.groove, mix: b.mix, onBeat: paintBeat });
   b.playing = true; b.pausada = false; state.nb = 'base'; b.player.start();
   renderBase();
@@ -628,9 +628,9 @@ function renderBase() {
   }
   // parou: o desenho fica no acorde em que parou (Agora e Em seguida); trocou de progressão ou tom: volta ao 1º
   const bk = name + '|' + b.key + '|' + b.mode;
-  if (b.curKey !== bk || b.cur >= chords.length) b.cur = 0;
+  if (b.curKey !== bk || b.cur >= chords.length) { b.cur = 0; b.played = false; }
   b.curKey = bk;
-  const chips = chords.map((c, i) => `<div class="bchip${c.inField === false ? ' out' : ''}${(b.playing || b.cur) && i === b.cur ? ' on' : ''}">` +
+  const chips = chords.map((c, i) => `<div class="bchip${c.inField === false ? ' out' : ''}${(b.playing || b.played) && i === b.cur ? ' on' : ''}">` +
     (b.hide ? '<b>?</b><small>' + (i + 1) + 'º acorde</small>' : `<b>${c.name}</b><small>${c.roman}</small>`) + '</div>').join('');
   $('bPlayer').innerHTML = `<div class="bcols"><div class="bleft"><div class="bnow"><span class="big">${b.hide ? `Em ${keyName} ${b.mode}` : esc(name) + ' em ' + keyName + ' ' + b.mode}</span>` +
     (b.playing ? STOP_BTN.replace('id="pPlay"', 'id="bPlay"') : playBtn('bPlay', 'Tocar')) + '</div>' +
