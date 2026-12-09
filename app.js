@@ -1,5 +1,5 @@
 import { CHORD_ORDER, SHARP, FLAT, SCALES, CHORD_TYPES, SCALE_INFO, STEP_NAME, noteName, noteAt, ptOf, spelledScale, spelledChord, nameMap, intervalNames, scaleDegreeLabels, spellChordFromRoot, harmonicField7, PROGRESSIONS, PROG_STYLES, progRoman, progNick, progressionChords, tensionChords, customChords, itemsFromChords,
-  scaleNotes, harmonicField, scaleChords, oneOctave } from './music.js';
+  scaleNotes, harmonicField, scaleChords, scaleParent, oneOctave } from './music.js';
 import { midiAt, playNote, strum, sequence, schedule, stopAll, soundOn, setSound } from './audio.js';
 import { STRINGS as TSTR, nearestString, centsToString, tuneStatus, startMic, stopMic, micOn } from './tuner.js';
 import { createPlayer, GROOVES, GROOVE_ORDER, GROOVE_OF } from './backing.js';
@@ -968,7 +968,8 @@ const formulaText = name => SCALES[name].map(i => STEP_NAME[i]).join(' · ');
 
 function renderScaleChords(hf, sp) {
   const box = $('scaleChords');
-  const campo = sp.length === 7;
+  if (!hf.length) { box.innerHTML = ''; return; } // escala sem acordes próprios (cromática, diminuta, tom inteiro…)
+  const campo = !scaleParent(state.scale) && state.scale !== 'Blues';
   const chords = hf.map(c => {
     const t = CHORD_TYPES[c.type], rn = c.rn || c.chord.replace(/[m°+]$/, '');
     return { name: c.chord, roman: c.roman, rootPc: c.notes[0], pcs: c.notes, names: spellChordFromRoot(rn, t.iv, t.letters), v: scaleVoicing(c.notes[0], c.type) };
@@ -980,7 +981,7 @@ function renderScaleChords(hf, sp) {
     '</div><p class="hint">Muda a forma de todos os acordes de uma vez para aquela parte do braço. Normal: segue a <b>Parte do braço</b> escolhida acima.</p>' +
     (campo ? `<h3>Acordes desta escala (campo harmônico)</h3><p class="hint">São os 7 acordes que combinam com a escala ${esc(sp[0] + ' ' + state.scale)}. `
     : state.scale === 'Blues' ? `<h3>Acordes do blues</h3><p class="hint">No blues em ${esc(sp[0])} se usam estes 3 acordes com sétima (I7, IV7 e V7), os mesmos do blues de 12 compassos. A escala Blues serve para solar em cima de todos eles. `
-    : `<h3>Acordes desta escala</h3><p class="hint">A ${esc(sp[0] + ' ' + state.scale)} tem ${sp.length} notas; cada uma tem o seu acorde. Eles vêm da escala ${state.scale.endsWith('Maior') ? 'Maior' : 'Menor'} de ${esc(sp[0])}, de onde a pentatônica sai (ela é essa escala sem 2 notas). `) + `Toque num acorde para ouvir e ver no braço a mesma forma do desenho; toque de novo para voltar à escala.</p>`;
+    : `<h3>Acordes desta escala</h3><p class="hint">A ${esc(sp[0] + ' ' + state.scale)} tem ${sp.length} notas; ${sp.length > 7 ? 'estes são os acordes que combinam com ela' : 'cada uma tem o seu acorde'}. Eles vêm da escala ${scaleParent(state.scale)} de ${esc(sp[0])}, que tem quase as mesmas notas. `) + `Toque num acorde para ouvir e ver no braço a mesma forma do desenho; toque de novo para voltar à escala.</p>`;
   box.querySelectorAll('[data-er]').forEach(b => b.onclick = () => { state.escreg = b.dataset.er; keepScroll(renderEscalas); });
   box.querySelectorAll('.pc').forEach(b => b.onclick = () => {
     const i = +b.dataset.i, same = state.schord === i;
@@ -1040,7 +1041,7 @@ function renderEscalas() {
       const on = state.sel && state.sel.scale === name && state.sel.idx === i;
       return `<button type="button" class="cell ${on ? 'on' : ''} ${i === 0 ? 'root' : ''}" data-s="${name}" data-i="${i}"><b>${n}</b><small>${lb[i]}</small></button>`;
     }).join('');
-    return `<div class="scard ${name === state.scale ? 'active' : ''}"><div class="name">${name}</div><div class="row">${cells}</div></div>`;
+    return `<div class="scard ${name === state.scale ? 'active' : ''}"><div class="name">${name}</div><div class="row${ns.length > 8 ? ' wide' : ''}">${cells}</div></div>`;
   }).join('');
   document.querySelectorAll('#scaleCards .cell').forEach(c => c.onclick = () => {
     const name = c.dataset.s, i = +c.dataset.i;

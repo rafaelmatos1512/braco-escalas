@@ -92,6 +92,7 @@ ol.str{padding-left:1.2rem;margin:6px 0}
 .scard.active{outline:3px solid var(--acc)}
 .scard .name{font-size:1rem;color:var(--scard-mut);margin-bottom:6px}
 .row{display:flex;justify-content:space-between;gap:4px}
+.row.wide{flex-wrap:wrap}.row.wide .cell{flex:0 0 calc(16.66% - 4px)} /* cromática: 12 notas em 2 linhas */
 .cell{flex:1;text-align:center;padding:6px 0;border-radius:8px;cursor:pointer;user-select:none;min-width:0;
   font:inherit;color:var(--scard-fg);border:0;background:none;-webkit-appearance:none;appearance:none}
 .cell b{display:block;font-size:1.35rem}

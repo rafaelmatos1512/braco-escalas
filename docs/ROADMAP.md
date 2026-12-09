@@ -2,7 +2,7 @@
 
 ## Feito (v0.1)
 - Braço 12/24 casas, responsivo (linhas empilhadas no celular).
-- 13 escalas (com os modos Dórico, Frígio, Lídio, Mixolídio e Lócrio) com explicação e receita de tons/semitons.
+- 29 escalas (com os modos Dórico, Frígio, Lídio, Mixolídio e Lócrio, e as 16 das folhas do usuário: cromática, bebop, pentatônicas m6/7/voodoo/diminutas, diminuta, dominante diminuta, tom inteiro, menor cigana, hirajoshi…) com explicação e receita de tons/semitons.
 - Campo harmônico das 5 escalas de 7 notas (validado contra o app "Escalas e Campo Harmônico").
 - Acordes: 31 tipos (32 com o power chord), gerador automático, filtros, CAGED (maior e menor).
 - Aba Aprender, ajuste de tamanho de letra, nomes duplos (C# / Db).

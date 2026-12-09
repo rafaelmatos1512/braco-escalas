@@ -27,7 +27,7 @@ test('campos harmônicos batem com o app de referência', () => {
   assert.equal(harmonicField(0, 'Pentatônica Maior', false), null);
 });
 
-import { spelledScale, spelledChord, scaleDegreeLabels } from '../music.js';
+import { spelledScale, spelledChord, scaleDegreeLabels, SCALES, SCALE_INFO } from '../music.js';
 
 test('grafia correta: cada escala usa cada letra uma vez', () => {
   assert.equal(spelledScale(5, 'Maior', true).join(' '), 'F G A Bb C D E');
@@ -133,4 +133,35 @@ test('cada nota uma vez: uma oitava da escala no trecho escolhido', () => {
   const pcs = p.map(x => { const [s, f] = x.split(',').map(Number); return noteAt(s, f); });
   assert.deepEqual([...new Set(pcs)].sort((a, b) => a - b), [...am].sort((a, b) => a - b));
   for (let r = 0; r < 12; r++) assert.equal(oneOctave(r, scaleNotes(r, 'Maior')).size, 7);
+});
+
+test('escalas novas das folhas (nº 1 a 27): notas em C, graus e explicação', () => {
+  const C = {
+    'Cromática': 'C Db D Eb E F Gb G Ab A Bb B',
+    'Penta Blues Maior': 'C D Eb E G A',
+    'Harmoeólia': 'C D Eb F G Ab Bb B',
+    'Melodórica': 'C D Eb F G A Bb B',
+    'Bebop Dominante': 'C D E F G A Bb B',
+    'Pentatônica 7 (Mixolídia)': 'C E F G Bb',
+    'Pentatônica 7(#4)': 'C E F# G Bb',
+    'Pentatônica m6': 'C Eb F G A',
+    'Penta Blues Voodoo': 'C Eb F Gb G A',
+    'Penta Meio-Diminuta': 'C Eb F Gb Bb',
+    'Penta Diminuta': 'C Eb F Gb A',
+    'Diminuta': 'C D Eb F Gb Ab A B',
+    'Dominante Diminuta': 'C Db D# E F# G A Bb',
+    'Tom Inteiro (Hexafônica)': 'C D E F# G# Bb',
+    'Menor Cigana': 'C D Eb F# G Ab B',
+    'Hirajoshi': 'C D Eb G Ab',
+  };
+  for (const [n, notes] of Object.entries(C)) {
+    assert.equal(spelledScale(0, n, false).join(' '), notes, n);
+    assert.equal(SCALES[n].reduce((a, b) => a + b, 0), 12, n + ': fecha a oitava');
+    assert.equal(scaleDegreeLabels(0, n, false).length, notes.split(' ').length, n + ': um grau por nota');
+    assert.ok(SCALE_INFO[n], n + ': tem explicação');
+  }
+  assert.equal(spelledScale(0, 'Cromática', true).join(' '), 'C C# D D# E F F# G G# A A# B'); // botão Sustenidos
+  assert.equal(harmonicField(0, 'Menor Cigana', false), null); // tem acorde fora dos 4 tipos: sem campo harmônico
+  assert.equal(scaleChords(0, 'Pentatônica m6', false).map(c => c.chord).join(' '), 'Cm Eb F Gm A°'); // vem da Dórica
+  assert.deepEqual(scaleChords(0, 'Diminuta', false), []);
 });

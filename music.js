@@ -17,6 +17,23 @@ export const SCALES = {
   'Lídia':           [2,2,2,1,2,2,1],
   'Mixolídia':       [2,2,1,2,2,1,2],
   'Lócria':          [1,2,2,1,2,2,2],
+  // escalas das folhas do usuário (Escalas no teclado, nº 1 a 27)
+  'Cromática':       [1,1,1,1,1,1,1,1,1,1,1,1],
+  'Penta Blues Maior': [2,1,1,3,2,3],
+  'Harmoeólia':      [2,1,2,2,1,2,1,1],
+  'Melodórica':      [2,1,2,2,2,1,1,1],
+  'Bebop Dominante': [2,2,1,2,2,1,1,1],
+  'Pentatônica 7 (Mixolídia)': [4,1,2,3,2],
+  'Pentatônica 7(#4)': [4,2,1,3,2],
+  'Pentatônica m6':  [3,2,2,2,3],
+  'Penta Blues Voodoo': [3,2,1,1,2,3],
+  'Penta Meio-Diminuta': [3,2,1,4,2],
+  'Penta Diminuta':  [3,2,1,3,3],
+  'Diminuta':        [2,1,2,1,2,1,2,1],
+  'Dominante Diminuta': [1,2,1,2,1,2,1,2],
+  'Tom Inteiro (Hexafônica)': [2,2,2,2,2,2],
+  'Menor Cigana':    [2,1,3,1,1,3,1],
+  'Hirajoshi':       [2,1,4,1,4],
 };
 
 export const noteName = (n, useSharps) => (useSharps ? SHARP : FLAT)[((n % 12) + 12) % 12];
@@ -41,6 +58,22 @@ const LABELS = {
   'Lídia': ['I','II','III','#IV','V','VI','VII'],
   'Mixolídia': ['I','II','III','IV','V','VI','bVII'],
   'Lócria': ['I','bII','bIII','IV','bV','bVI','bVII'],
+  'Cromática': ['I','bII','II','bIII','III','IV','bV','V','bVI','VI','bVII','VII'],
+  'Penta Blues Maior': ['I','II','bIII','III','V','VI'],
+  'Harmoeólia': ['I','II','bIII','IV','V','bVI','bVII','VII'],
+  'Melodórica': ['I','II','bIII','IV','V','VI','bVII','VII'],
+  'Bebop Dominante': ['I','II','III','IV','V','VI','bVII','VII'],
+  'Pentatônica 7 (Mixolídia)': ['I','III','IV','V','bVII'],
+  'Pentatônica 7(#4)': ['I','III','#IV','V','bVII'],
+  'Pentatônica m6': ['I','bIII','IV','V','VI'],
+  'Penta Blues Voodoo': ['I','bIII','IV','bV','V','VI'],
+  'Penta Meio-Diminuta': ['I','bIII','IV','bV','bVII'],
+  'Penta Diminuta': ['I','bIII','IV','bV','VI'],
+  'Diminuta': ['I','II','bIII','IV','bV','bVI','VI','VII'],
+  'Dominante Diminuta': ['I','bII','#II','III','#IV','V','VI','bVII'],
+  'Tom Inteiro (Hexafônica)': ['I','II','III','#IV','#V','bVII'],
+  'Menor Cigana': ['I','II','bIII','#IV','V','bVI','VII'],
+  'Hirajoshi': ['I','II','bIII','V','bVI'],
 };
 export const degreeLabels = name => LABELS[name] || ['I','II','III','IV','V','VI','VII'];
 
@@ -55,6 +88,20 @@ const SCALE_LETTERS = {
   'Pentatônica Maior': [0, 1, 2, 4, 5],
   'Pentatônica Menor': [0, 2, 3, 4, 6],
   'Blues': [0, 2, 3, 4, 4, 6],
+  'Penta Blues Maior': [0, 1, 2, 2, 4, 5],
+  'Harmoeólia': [0, 1, 2, 3, 4, 5, 6, 6],
+  'Melodórica': [0, 1, 2, 3, 4, 5, 6, 6],
+  'Bebop Dominante': [0, 1, 2, 3, 4, 5, 6, 6],
+  'Pentatônica 7 (Mixolídia)': [0, 2, 3, 4, 6],
+  'Pentatônica 7(#4)': [0, 2, 3, 4, 6],
+  'Pentatônica m6': [0, 2, 3, 4, 5],
+  'Penta Blues Voodoo': [0, 2, 3, 4, 4, 5],
+  'Penta Meio-Diminuta': [0, 2, 3, 4, 6],
+  'Penta Diminuta': [0, 2, 3, 4, 5],
+  'Diminuta': [0, 1, 2, 3, 4, 5, 5, 6],
+  'Dominante Diminuta': [0, 1, 1, 2, 3, 4, 5, 6],
+  'Tom Inteiro (Hexafônica)': [0, 1, 2, 3, 4, 6],
+  'Hirajoshi': [0, 1, 2, 4, 5],
 };
 const scaleLetters = name => SCALE_LETTERS[name] || [0, 1, 2, 3, 4, 5, 6];
 // intervalo do acorde (semitons) -> distância em letras: 3ª, 5ª, 7ª etc.
@@ -84,6 +131,8 @@ function bestSpelling(rootPc, pcs, letterSteps, useSharps) {
 }
 
 export function spelledScale(root, name, useSharps) {
+  // cromática: as 12 notas, todas com # ou todas com b (botão Sustenidos)
+  if (name === 'Cromática') return scaleNotes(root, name).map(pc => noteName(pc, useSharps));
   const sp = bestSpelling(root, scaleNotes(root, name), scaleLetters(name), useSharps);
   if (name === 'Blues') {
     // a "blue note" pode ser escrita como b5 (Gb em C) ou #4 (F# em C): fica a que tiver menos acidentes (Bb blues usa E, não Fb)
@@ -130,7 +179,8 @@ export function harmonicField(root, name, useSharps) {
   const n = scaleNotes(root, name);
   if (n.length !== 7) return null;
   const sp = spelledScale(root, name, useSharps);
-  return n.map((r, i) => {
+  let bad = false;
+  const f = n.map((r, i) => {
     const third = (n[(i + 2) % 7] - r + 12) % 12;
     const fifth = (n[(i + 4) % 7] - r + 12) % 12;
     // grau com b/# em relação à escala maior (bIII, #IV…), como nas progressões
@@ -139,14 +189,19 @@ export function harmonicField(root, name, useSharps) {
     if (third === 3 && fifth === 7) { suffix = 'm'; roman = roman.toLowerCase(); }
     else if (third === 3 && fifth === 6) { suffix = '°'; roman = roman.toLowerCase() + '°'; }
     else if (third === 4 && fifth === 8) { suffix = '+'; roman += '+'; }
+    if (!suffix && !(third === 4 && fifth === 7)) bad = true; // acorde fora dos 4 tipos (ex.: Menor Cigana): sem campo
     const type = suffix === 'm' ? 'menor' : suffix === '°' ? 'dim' : suffix === '+' ? 'aug' : 'maior';
     return { chord: sp[i] + suffix, type, roman, notes: [r, n[(i + 2) % 7], n[(i + 4) % 7]] };
   });
+  return bad ? null : f;
 }
 
 // acordes de uma escala, para qualquer escala. 7 notas: o campo harmônico. Pentatônica: um acorde para cada nota,
 // tirado da escala de 7 notas de onde ela vem (Maior ou Menor). Blues: os 3 acordes de costume, com sétima (I7, IV7, V7).
-const PARENT = { 'Pentatônica Maior': 'Maior', 'Pentatônica Menor': 'Menor' };
+const PARENT = { 'Pentatônica Maior': 'Maior', 'Pentatônica Menor': 'Menor', 'Pentatônica m6': 'Dórica', 'Pentatônica 7 (Mixolídia)': 'Mixolídia',
+  'Penta Meio-Diminuta': 'Lócria', 'Harmoeólia': 'Menor', 'Melodórica': 'Dórica', 'Bebop Dominante': 'Mixolídia' };
+// escala de 7 notas de onde vêm os acordes de uma escala (null se não houver)
+export const scaleParent = name => PARENT[name] || null;
 export function scaleChords(root, name, useSharps) {
   const f = harmonicField(root, name, useSharps);
   if (f) return f;
@@ -270,8 +325,24 @@ export const SCALE_INFO = {
   'Lídia': 'Maior, com a quarta nota mais alta. Soa sonhadora, comum em trilhas de filme.',
   'Mixolídia': 'Maior, com a sétima nota mais baixa. É o som do baião, do forró e do rock clássico.',
   'Lócria': 'A mais tensa de todas, com a quinta nota mais baixa. Pouco usada sozinha; serve para entender o acorde meio-diminuto.',
+  'Cromática': 'Todas as 12 notas, de meio em meio tom (semitom). Não tem som de tom nenhum: serve para exercício de dedos e para passar de uma nota a outra. O botão Sustenidos escolhe se as notas aparecem com # ou com b.',
+  'Penta Blues Maior': 'A pentatônica maior com uma nota extra (a terça menor), que dá o tempero do blues alegre, do country e do rock antigo.',
+  'Harmoeólia': 'A menor natural com a sétima maior junto (8 notas): mistura a menor com a menor harmônica. Serve para solar em tom menor.',
+  'Melodórica': 'A dórica com a sétima maior junto (8 notas): mistura o modo dórico com a menor melódica.',
+  'Bebop Dominante': 'A mixolídia com a sétima maior junto (8 notas), usada no jazz sobre acordes com sétima (C7, G7). A nota a mais faz as notas do acorde caírem no tempo forte.',
+  'Pentatônica 7 (Mixolídia)': 'Pentatônica para acordes com sétima (C7, G7): tônica, terça maior, quarta, quinta e sétima menor. Também chamada pentatônica mixolídia.',
+  'Pentatônica 7(#4)': 'Igual à pentatônica 7, mas com a quarta meio tom mais alta. Soa moderna, boa sobre acordes com sétima.',
+  'Pentatônica m6': 'Pentatônica para acordes menores com sexta (Cm6). É a menor com sexta maior no lugar da sétima: tem o som do modo dórico.',
+  'Penta Blues Voodoo': 'Pentatônica m6 com a blue note (quinta diminuta). Harmonia do modo dórico e do blues nos tons maiores.',
+  'Penta Meio-Diminuta': 'Pentatônica para acordes meio-diminutos (Cm7(b5)), com o som do modo lócrio.',
+  'Penta Diminuta': 'Pentatônica para acordes diminutos (C°): terça menor, quinta diminuta e a sétima diminuta (que soa como a sexta).',
+  'Diminuta': 'Tom, semitom, tom, semitom... (8 notas). Usada sobre acordes diminutos (C°7). Repete o desenho a cada tom e meio.',
+  'Dominante Diminuta': 'Semitom, tom, semitom, tom... (8 notas). Usada no jazz sobre acordes com sétima (C7), para dar tensão antes de resolver.',
+  'Tom Inteiro (Hexafônica)': 'Só tons inteiros, 6 notas. Soa flutuante, como sonho. Usada sobre acordes com sétima e quinta aumentada (C7(#5)).',
+  'Menor Cigana': 'Menor com a quarta mais alta e a sétima maior. Tem dois saltos de tom e meio: som cigano, do Leste Europeu.',
+  'Hirajoshi': 'Escala japonesa de 5 notas. Soa oriental e calma.',
 };
-export const STEP_NAME = { 1: 'semitom', 2: 'tom', 3: 'tom e meio' };
+export const STEP_NAME = { 1: 'semitom', 2: 'tom', 3: 'tom e meio', 4: 'dois tons' };
 
 /* ---------- progressões ---------- */
 // cada acorde: [grau da escala (0 = I), alteração em semitons, tipo de acorde, nome do grau]
