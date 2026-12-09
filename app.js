@@ -535,7 +535,7 @@ state.b = { key: 0, mode: 'maior', src: 'ready', idx: 0, mine: 0, which: 'ready'
 function stopBase() {
   const b = state.b;
   if (b.player) { b.player.stop(); b.player = null; }
-  const was = b.playing; b.playing = false; b.pausada = false;
+  const was = b.playing; b.playing = false; b.pausada = false; b.mudo = false;
   if (was && state.tab === 'base') renderBase();
   nowBar();
 }
@@ -563,13 +563,15 @@ function baseChords() {
 }
 function startBase() {
   const b = state.b;
-  if (!soundOn()) { b.msg = 'O som está desligado. Toque no alto-falante no alto da tela para ligar.'; renderBase(); return; }
+  // gravação tocando: a base anda junto, sem som, só para mostrar os acordes (Agora / Em seguida)
+  const a = $('rxAudio'), mudo = !!(a && !a.paused && !a.ended);
+  if (!mudo && !soundOn()) { b.msg = 'O som está desligado. Toque no alto-falante no alto da tela para ligar.'; renderBase(); return; }
   if (b.player) b.player.stop();
-  stopProg(); pararGravacao(); // uma coisa tocando por vez: a barra embaixo mostra só uma
+  stopProg(); // uma coisa com som por vez: a barra embaixo mostra a gravação
   const { chords, name } = baseChords();
   b.msg = ''; b.cur = 0; b.nome = name; b.played = true;
-  b.player = createPlayer({ chords: chords.map(c => ({ frets: c.v.frets, rootPc: c.rootPc, iv: CHORD_TYPES[c.type].iv })), bpm: b.bpm, bars: b.bars, groove: b.groove, mix: b.mix, onBeat: paintBeat });
-  b.playing = true; b.pausada = false; state.nb = 'base'; b.player.start();
+  b.player = createPlayer({ chords: chords.map(c => ({ frets: c.v.frets, rootPc: c.rootPc, iv: CHORD_TYPES[c.type].iv })), bpm: b.bpm, bars: b.bars, groove: b.groove, mix: mudo ? { drums: false, bass: false, comp: false } : b.mix, onBeat: paintBeat });
+  b.playing = true; b.pausada = false; b.mudo = mudo; if (!mudo) state.nb = 'base'; b.player.start();
   renderBase();
 }
 // desenho do acorde da vez, prévia do próximo e braço (só quando os acordes estão à mostra)
@@ -636,6 +638,7 @@ function renderBase() {
     (b.playing ? STOP_BTN.replace('id="pPlay"', 'id="bPlay"') : playBtn('bPlay', 'Tocar')) + '</div>' +
     `<div class="bseq">${chips}</div><div class="bbeats" aria-hidden="true"><i></i><i></i><i></i><i></i></div>` +
     (b.msg ? `<p class="emsg">${b.msg}</p>` : '') +
+    (b.playing && b.mudo ? '<p class="hint"><b>Sem som:</b> a sua gravação está tocando; a base anda junto só para mostrar os acordes. Ajuste o <b>Andamento</b> para acompanhar a gravação.</p>' : '') +
     `<p class="hint">${b.playing ? 'Tocando em ciclo, sem parar. Toque em Parar quando quiser.' : 'Toque em Tocar. A base repete a sequência até você parar.'}</p></div>` +
     // desenhos do lado do texto (embaixo dele quando a tela é estreita); o braço fica embaixo, de ponta a ponta
     (b.hide ? '</div>' : '<div class="bvis"><div><small>Agora</small><div id="bNow"></div></div><div class="nx"><small>Em seguida</small><div id="bNext"></div></div></div></div><div class="board-wrap"><div id="bBoard"></div></div>');
@@ -658,7 +661,6 @@ function renderBase() {
 /* ---------- CONTA (login) e MINHAS GRAVAÇÕES (faixas guardadas no servidor do app) ---------- */
 const conta = { usuario: null, cadastro: false, login: false, pronto: false, msg: '', err: false, senha: false };
 state.rx = { pasta: '', q: '', sel: null, faixas: [], pastas: [], extras: [], carregou: false, carregando: false, msg: '', err: false, edit: false, del: false, speed: 1, loop: true, nova: false, pastaEd: false, pastaDel: false, enviando: '', parar: false, destino: '', destMov: '' };
-const pararGravacao = () => { const a = $('rxAudio'); if (state.nb === 'rec') state.nb = null; if (a && !a.paused) a.pause(); };
 
 // progressões: com conta, ficam também no servidor (não somem se o navegador apagar os dados)
 let syncTimer = null;
@@ -856,7 +858,7 @@ function renderPastaAberta(msg) {
   $('rxList').querySelectorAll('[data-p]').forEach(x => x.onclick = () => ir(x.dataset.p));
   $('rxList').querySelectorAll('[data-id]').forEach(x => x.onclick = () => {
     r.sel = +x.dataset.id; r.edit = r.del = false; r.msg = '';
-    const a = $('rxAudio'); a.src = api.audioUrl(r.sel); r.tocando = r.sel; stopBase(); a.play().catch(() => {});
+    const a = $('rxAudio'); a.src = api.audioUrl(r.sel); r.tocando = r.sel; a.play().catch(() => {});
     renderRec(); tabJump = true; $('tab-base').scrollIntoView({ block: 'start' });
   });
 }
@@ -917,7 +919,9 @@ async function acrescentar(lista) {
 }
 $('rxFile').onchange = e => acrescentar(e.target.files);
 $('rxDir').onchange = e => acrescentar(e.target.files);
-$('rxAudio').addEventListener('play', () => { state.nb = 'rec'; stopBase(); nowBar(); });
+// gravação começou: a base do app, se estiver tocando, continua andando, mas sem som; parou a gravação, para a base sem som
+$('rxAudio').addEventListener('play', () => { state.nb = 'rec'; if (state.b.playing && !state.b.mudo) startBase(); nowBar(); });
+['pause', 'ended'].forEach(ev => $('rxAudio').addEventListener(ev, () => { if (state.b.mudo) stopBase(); }));
 ['pause', 'ended'].forEach(ev => $('rxAudio').addEventListener(ev, () => nowBar()));
 const NB_ICON = {
   back: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="2.6" height="14" rx="1"/><path d="M19 5v14L8.5 12z"/></svg>',
