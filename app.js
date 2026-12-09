@@ -920,8 +920,8 @@ async function acrescentar(lista) {
 $('rxFile').onchange = e => acrescentar(e.target.files);
 $('rxDir').onchange = e => acrescentar(e.target.files);
 // gravação começou: a base do app, se estiver tocando, continua andando, mas sem som; parou a gravação, para a base sem som
-$('rxAudio').addEventListener('play', () => { state.nb = 'rec'; if (state.b.playing && !state.b.mudo) startBase(); nowBar(); });
-['pause', 'ended'].forEach(ev => $('rxAudio').addEventListener(ev, () => { if (state.b.mudo) stopBase(); }));
+$('rxAudio').addEventListener('play', () => { state.nb = 'rec'; state.recOpen = true; if (state.b.playing && !state.b.mudo) startBase(); nowBar(); });
+['pause', 'ended'].forEach(ev => $('rxAudio').addEventListener(ev, () => { if (state.b.mudo) stopBase(); nowBar(); }));
 ['pause', 'ended'].forEach(ev => $('rxAudio').addEventListener(ev, () => nowBar()));
 const NB_ICON = {
   back: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="2.6" height="14" rx="1"/><path d="M19 5v14L8.5 12z"/></svg>',
@@ -933,7 +933,8 @@ const NB_ICON = {
 // o nome (toque para abrir), voltar ao começo, iniciar, pausar e fechar. `state.nb` = o que está na barra ('rec' ou 'base'); fechar zera.
 function nowBar() {
   const bar = $('nowBar'), a = $('rxAudio'), r = state.rx, b = state.b;
-  const item = state.nb === 'rec' && a.src && r.tocando != null ? 'rec' : state.nb === 'base' && (b.playing || b.pausada) ? 'base' : null;
+  // gravação aberta fica na barra (mesmo pausada ou com a base do app tocando) até fechar no X
+  const item = (state.nb === 'rec' || state.recOpen) && a.src && r.tocando != null ? 'rec' : state.nb === 'base' && (b.playing || b.pausada) ? 'base' : null;
   const rec = item === 'rec', tocando = rec ? !a.paused : b.playing;
   const naTela = state.tab === 'base' && (rec ? b.fonte === 'rec' && r.sel === r.tocando : b.fonte !== 'rec');
   bar.hidden = !item || naTela;
@@ -957,7 +958,7 @@ function nowBar() {
     nowBar();
   };
   $('nbX').onclick = () => {
-    state.nb = null;
+    state.nb = null; if (rec) state.recOpen = false;
     if (rec) { a.pause(); try { a.currentTime = 0; } catch {} } else stopBase();
     nowBar();
   };
