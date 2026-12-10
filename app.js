@@ -974,7 +974,7 @@ const formulaText = name => SCALES[name].map(i => STEP_NAME[i]).join(' · ');
 function renderScaleChords(hf, sp) {
   const box = $('scaleChords');
   if (!hf.length) { box.innerHTML = ''; return; } // escala sem acordes próprios (cromática, diminuta, tom inteiro…)
-  const campo = !scaleParent(state.scale) && state.scale !== 'Blues';
+  const campo = !!harmonicField(state.root, state.scale, state.sharps), proprio = !campo && !scaleParent(state.scale) && state.scale !== 'Blues';
   const chords = hf.map(c => {
     const t = CHORD_TYPES[c.type], rn = c.rn || c.chord.replace(/[m°+]$/, '');
     return { name: c.chord, roman: c.roman, rootPc: c.notes[0], pcs: c.notes, names: spellChordFromRoot(rn, t.iv, t.letters), v: scaleVoicing(c.notes[0], c.type) };
@@ -986,6 +986,7 @@ function renderScaleChords(hf, sp) {
     '</div><p class="hint">Muda a forma de todos os acordes de uma vez para aquela parte do braço. Normal: segue a <b>Parte do braço</b> escolhida acima.</p>' +
     (campo ? `<h3>Acordes desta escala (campo harmônico)</h3><p class="hint">São os 7 acordes que combinam com a escala ${esc(sp[0] + ' ' + state.scale)}. `
     : state.scale === 'Blues' ? `<h3>Acordes do blues</h3><p class="hint">No blues em ${esc(sp[0])} se usam estes 3 acordes com sétima (I7, IV7 e V7), os mesmos do blues de 12 compassos. A escala Blues serve para solar em cima de todos eles. `
+    : proprio ? `<h3>Acordes desta escala</h3><p class="hint">Para cada nota da ${esc(sp[0] + ' ' + state.scale)}, o acorde que usa só notas dela (maior, menor, diminuto, aumentado ou suspenso). Nota sem acorde assim fica de fora. `
     : `<h3>Acordes desta escala</h3><p class="hint">A ${esc(sp[0] + ' ' + state.scale)} tem ${sp.length} notas; ${sp.length > 7 ? 'estes são os acordes que combinam com ela' : 'cada uma tem o seu acorde'}. Eles vêm da escala ${scaleParent(state.scale)} de ${esc(sp[0])}, que tem quase as mesmas notas. `) + `Toque num acorde para ouvir e ver no braço a mesma forma do desenho; toque de novo para voltar à escala.</p>`;
   box.querySelectorAll('[data-er]').forEach(b => b.onclick = () => { state.escreg = b.dataset.er; keepScroll(renderEscalas); });
   box.querySelectorAll('.pc').forEach(b => b.onclick = () => {
@@ -1082,7 +1083,7 @@ function renderCampos() {
       const on = sel && sel.scale === name && sel.idx === i;
       return `<button type="button" class="cell ${on ? 'on' : ''} ${i === 0 ? 'root' : ''}" data-i="${i}" data-s="${name}" title="${c.chord} (${c.roman})"><b>${c.chord}</b><small>${c.roman}</small></button>`;
     }).join('');
-    const card = `<div class="scard${name === sname ? ' active' : ''}"><div class="name">${f[0].rn || f[0].chord.replace(/[m°]$/, '')} ${name}</div><div class="row">${cells}</div></div>`;
+    const card = `<div class="scard${name === sname ? ' active' : ''}"><div class="name">${spelledScale(state.root, name, state.sharps)[0]} ${name}</div><div class="row">${cells}</div></div>`;
     return card;
   }).join('') + (sel ? fieldRow(fieldOf(sname), sel.idx, sname) : ''); // os cartões todos em cima; o detalhe abre embaixo deles
   document.querySelectorAll('#fieldCards .cell').forEach(c => c.onclick = () => pickField(c.dataset.s, +c.dataset.i, true));
@@ -1141,8 +1142,8 @@ function fieldRow(f, idx, name) {
     const t = CHORD_TYPES[c.type], rn = c.rn || c.chord.replace(/[m°+]$/, '');
     return { name: c.chord, roman: c.roman, rootPc: c.notes[0], pcs: c.notes, names: spellChordFromRoot(rn, t.iv, t.letters), v: fieldShapes(c)[0] || bestVoicing(c.notes[0], c.type) };
   });
-  return `<div class="fpanel frow" id="frow">${fieldDetail(f[idx], (f[0].rn || f[0].chord.replace(/[m°]$/, '')) + ' ' + name)}` +
-    `<h3>Os 7 acordes do campo</h3>${seqCards(chords, idx)}` +
+  return `<div class="fpanel frow" id="frow">${fieldDetail(f[idx], spelledScale(state.root, name, state.sharps)[0] + ' ' + name)}` +
+    `<h3>Os ${f.length} acordes ${f.length === 7 && harmonicField(state.root, name, state.sharps) ? 'do campo' : 'da escala'}</h3>${seqCards(chords, idx)}` +
     `<h3>${f[idx].chord} no braço inteiro (casas 1 a 24)</h3><div class="board-wrap fboard"><div id="fboard"></div></div></div>`;
 }
 // as formas mais fáceis de um acorde do campo (até 4)
@@ -1155,7 +1156,11 @@ const fieldShapes = f => {
   else if (k === 'normal' || k === 'ten') { const easy = voicingsOf(r, f.type).find(v => v.bassIsRoot); list = [easy, ...list.filter(v => v !== easy && (!easy || v.frets.join() !== easy.frets.join())).sort((a, b) => a.minF - b.minF)].filter(Boolean); }
   const out = list.slice(0, state.fmore ? 24 : 8); out.total = list.length; out.near = list.near; return out;
 };
-const fieldOf = name => (state.fkind === 'ten' ? harmonicField7 : harmonicField)(state.root, name, state.sharps);
+// campo harmônico (7 notas) ou, nas outras escalas, os acordes delas (os mesmos da aba Escalas); a cromática fica de fora
+const fieldOf = name => {
+  const f = (state.fkind === 'ten' && harmonicField7(state.root, name, state.sharps)) || scaleChords(state.root, name, state.sharps);
+  return f.length ? f : null;
+};
 function fieldDetail(f, where) {
   const t = CHORD_TYPES[f.type], rootName = f.rn || f.chord.replace(/[m°+]$/, '');
   const cn = spellChordFromRoot(rootName, t.iv, t.letters), names = nameMap(f.notes, cn); // mesma grafia do campo (Bb em F maior)

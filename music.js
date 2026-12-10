@@ -207,14 +207,26 @@ export function scaleChords(root, name, useSharps) {
   if (f) return f;
   const n = scaleNotes(root, name);
   if (PARENT[name]) return harmonicField(root, PARENT[name], useSharps).filter(c => n.includes(c.notes[0]));
-  if (name === 'Blues') {
-    const sp = spelledScale(root, 'Maior', useSharps);
-    return [[0, 0, 'I7'], [3, 5, 'IV7'], [4, 7, 'V7']].map(([d, st, roman]) => {
-      const r = (root + st) % 12;
-      return { chord: sp[d] + '7', rn: sp[d], type: '7', roman, notes: [0, 4, 7, 10].map(x => (r + x) % 12) };
-    });
-  }
-  return [];
+  if (name !== 'Blues') return chordsFromNotes(root, name, useSharps);
+  const sp = spelledScale(root, 'Maior', useSharps);
+  return [[0, 0, 'I7'], [3, 5, 'IV7'], [4, 7, 'V7']].map(([d, st, roman]) => {
+    const r = (root + st) % 12;
+    return { chord: sp[d] + '7', rn: sp[d], type: '7', roman, notes: [0, 4, 7, 10].map(x => (r + x) % 12) };
+  });
+}
+// escalas sem campo nem escala de origem (diminuta, tom inteiro, cigana, hirajoshi…): para cada nota, o 1º acorde
+// que usa só notas da escala. Cromática fica sem (toda nota teria acorde maior, não diz nada).
+const CHORD_TRY = [['maior', '', [0, 4, 7]], ['menor', 'm', [0, 3, 7]], ['dim', '°', [0, 3, 6]], ['aug', '+', [0, 4, 8]], ['sus4', 'sus4', [0, 5, 7]], ['sus2', 'sus2', [0, 2, 7]], ['5', '5', [0, 7]]];
+function chordsFromNotes(root, name, useSharps) {
+  if (name === 'Cromática') return [];
+  const n = scaleNotes(root, name), sp = spelledScale(root, name, useSharps), lb = scaleDegreeLabels(root, name, useSharps), has = new Set(n), out = [];
+  n.forEach((r, i) => {
+    const t = CHORD_TRY.find(([, , iv]) => iv.every(x => has.has((r + x) % 12)));
+    if (!t) return;
+    const roman = t[0] === 'menor' ? lb[i].toLowerCase() : t[0] === 'dim' ? lb[i].toLowerCase() + '°' : t[0] === 'aug' ? lb[i] + '+' : lb[i];
+    out.push({ chord: sp[i] + t[1], rn: sp[i], type: t[0], roman, notes: t[2].map(x => (r + x) % 12) });
+  });
+  return out;
 }
 
 // campo harmônico com sétima (tétrades): Imaj7, ii7, iii7, IVmaj7, V7, vi7, viiø na escala maior

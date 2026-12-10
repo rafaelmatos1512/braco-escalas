@@ -163,5 +163,9 @@ test('escalas novas das folhas (nº 1 a 27): notas em C, graus e explicação', 
   assert.equal(spelledScale(0, 'Cromática', true).join(' '), 'C C# D D# E F F# G G# A A# B'); // botão Sustenidos
   assert.equal(harmonicField(0, 'Menor Cigana', false), null); // tem acorde fora dos 4 tipos: sem campo harmônico
   assert.equal(scaleChords(0, 'Pentatônica m6', false).map(c => c.chord).join(' '), 'Cm Eb F Gm A°'); // vem da Dórica
-  assert.deepEqual(scaleChords(0, 'Diminuta', false), []);
+  assert.deepEqual(scaleChords(0, 'Cromática', false), []);
+  // sem escala de origem: para cada nota, o 1º acorde só com notas da escala
+  assert.equal(scaleChords(0, 'Tom Inteiro (Hexafônica)', false).map(c => c.chord).join(' '), 'C+ D+ E+ F#+ G#+ Bb+');
+  assert.equal(scaleChords(0, 'Menor Cigana', false).map(c => c.chord).join(' '), 'Cm Eb+ G Ab B');
+  assert.equal(scaleChords(0, 'Hirajoshi', false).map(c => c.chord + ' ' + c.roman).join(', '), 'Cm i, Gsus4 V, Ab bVI');
 });
