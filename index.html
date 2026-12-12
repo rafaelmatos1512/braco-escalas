@@ -94,8 +94,25 @@
 
   <section id="tab-acordes" hidden>
     <div class="layout">
-      <aside><div class="controls">
-        <label>Tipo de acorde <select id="ctype"></select><small class="hint">Maior soa alegre, Menor soa triste; 7, 9 e os outros soam mais ricos. A explicação de cada um aparece no quadro abaixo.</small></label>
+      <div class="results">
+        <h3 class="first">Escolha a nota do acorde (as 12 notas)</h3>
+        <div id="chordRoots" class="roots"></div>
+        <div class="opts"><label>Tipo de acorde <select id="ctype"></select><small class="hint">Maior soa alegre, Menor soa triste; 7, 9 e os outros soam mais ricos. A explicação de cada um aparece no quadro abaixo.</small></label></div>
+        <div id="chordInfo" class="box"></div>
+        <!-- mesma ordem das outras telas: braço, desenhos dos acordes, filtros -->
+        <div class="board-wrap" id="board2wrap" hidden><div id="board2"></div></div>
+        <p class="legend"><i class="d o"></i> nota principal do acorde <i class="d b"></i> outras notas do acorde · toque numa bolinha para ouvir</p>
+        <div id="voiceInfo" class="box" hidden></div>
+        <div class="legend-box" data-chord-legend></div>
+        <div id="cagedWrap" class="box">
+          <h3 class="first">Sistema CAGED — o mesmo acorde em 5 lugares do braço</h3>
+          <p>As 5 formas são os acordes abertos de <b>C, A, G, E e D</b> (daí o nome CAGED). Cada desenho é arrastado pelo braço até soar a nota escolhida, usando a pestana no lugar das cordas soltas. Elas aparecem em ordem, do início do braço para o fim, e se encaixam uma depois da outra. (Só para acordes maiores e menores.)</p>
+          <div id="caged" class="grid"></div>
+        </div>
+        <div class="h3row"><h3>Todas as formas encontradas</h3><div id="cMoreTop" class="morebtns"></div></div>
+        <div id="voicings" class="grid"></div>
+        <div id="cMore"></div>
+        <div id="cFilt" class="box"><h3 class="first">Filtrar as formas</h3><div class="controls">
         <label>Região do braço
           <select id="region"><option value="all">Qualquer</option><option value="1">Início (1–4)</option><option value="2">Meio (5–8)</option><option value="3">Agudo (9–12)</option><option value="5">Casas 13–16</option><option value="6">17–19</option><option value="7">20–24</option></select><small class="hint">Em que parte do braço a mão fica. Início = perto da cabeça do violão; casas 13 a 24 = perto do corpo.</small></label>
         <label>Usar cordas soltas?
@@ -106,23 +123,7 @@
           <select id="cbass"><option value="root">Nota do acorde</option><option value="any">Qualquer (inversão)</option></select><small class="hint">Qual nota soa mais grave. "Nota do acorde" é o jeito normal. "Qualquer" mostra também as inversões (ex.: C com o E embaixo).</small></label>
         <label>Cordas tocadas
           <select id="cmin"><option value="4">4 ou mais</option><option value="5">5 ou mais</option><option value="6">Todas as 6</option></select><small class="hint">Quantas cordas soam juntas. Mais cordas = som mais cheio; menos cordas = mais fácil de tocar.</small></label>
-      </div></aside>
-      <div class="results">
-        <h3 class="first">Escolha a nota do acorde (as 12 notas)</h3>
-        <div id="chordRoots" class="roots"></div>
-        <div id="chordInfo" class="box"></div>
-        <div class="legend-box" data-chord-legend></div>
-        <div id="cagedWrap" class="box">
-          <h3 class="first">Sistema CAGED — o mesmo acorde em 5 lugares do braço</h3>
-          <p>As 5 formas são os acordes abertos de <b>C, A, G, E e D</b> (daí o nome CAGED). Cada desenho é arrastado pelo braço até soar a nota escolhida, usando a pestana no lugar das cordas soltas. Elas aparecem em ordem, do início do braço para o fim, e se encaixam uma depois da outra. (Só para acordes maiores e menores.)</p>
-          <div id="caged" class="grid"></div>
-        </div>
-        <div class="h3row"><h3>Todas as formas encontradas</h3><div id="cMoreTop" class="morebtns"></div></div>
-        <div id="voicings" class="grid"></div>
-        <div id="cMore"></div>
-        <div class="board-wrap" id="board2wrap" hidden><div id="board2"></div></div>
-        <p class="legend"><i class="d o"></i> nota principal do acorde <i class="d b"></i> outras notas do acorde · toque numa bolinha para ouvir</p>
-        <div id="voiceInfo" class="box" hidden></div>
+        </div></div>
       </div>
     </div>
   </section>
@@ -267,7 +268,7 @@
       <ol>
         <li>Toque na <b>nota do acorde</b> (os 12 botões: C, C#/Db, D…).</li>
         <li>Em <b>Tipo de acorde</b>, escolha: Maior, Menor, com sétima (7), etc.</li>
-        <li>Os <b>filtros</b> (à esquerda no computador, em cima no celular) ajudam a achar uma forma boa: parte do braço, se usa cordas soltas, se usa pestana, qual nota fica embaixo e quantas cordas tocam.</li>
+        <li>Os <b>filtros</b> (no quadro "Filtrar as formas", embaixo das formas) ajudam a achar uma forma boa: parte do braço, se usa cordas soltas, se usa pestana, qual nota fica embaixo e quantas cordas tocam.</li>
         <li><b>Sistema CAGED</b>: o mesmo acorde em 5 lugares do braço (só para maior e menor).</li>
         <li><b>Toque num desenho</b>: ele toca, mostra "como tocar" corda por corda e acende no braço lá embaixo. Toque de novo para voltar a ver todas as notas.</li>
         <li><b>Ouvir o acorde</b>: toca o acorde.</li>

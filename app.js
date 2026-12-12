@@ -1308,8 +1308,8 @@ function renderAcordes() {
     $('voiceInfo').innerHTML = `<p><b>Como tocar${v.shape ? ` (forma de ${v.shape})` : ''}:</b></p><ol class="str">` + v.frets.map((f, s) =>
       `<li>${STRING_NAMES[s]}: ${f < 0 ? 'não tocar' : f === 0 ? `solta (${names.get(noteAt(s, 0))})` : `casa ${f} (${names.get(noteAt(s, f))})`}</li>`).join('') + '</ol>' +
       (v.barre ? `<p>Use a pestana na casa ${v.minF} (um dedo apoiado sobre várias cordas).</p>` : '') +
-      '<p>No braço abaixo aparece só esta forma. Toque nela de novo para ver todas as posições.</p>';
-  } else $('voiceInfo').innerHTML = '<p>Abaixo: todas as posições das notas deste acorde no braço. Toque numa forma acima para ver só ela.</p>';
+      '<p>No braço acima aparece só esta forma. Toque nela de novo para ver todas as posições.</p>';
+  } else $('voiceInfo').innerHTML = '<p>Acima: todas as posições das notas deste acorde no braço. Toque numa forma abaixo para ver só ela.</p>';
   drawBoard($('board2'), v ? (v.maxF > 12 ? 24 : 12) : state.frets2, { inScale: new Set(pcs), names, rootPc, all: false, exact: v ? v.frets : null });
 }
 function fillChordSelects() {
