@@ -164,7 +164,7 @@ ol.str{padding-left:1.2rem;margin:6px 0}
   .font button{min-width:33px;height:36px;padding:0 4px;font-size:15px}
   .font button svg{width:18px;height:18px}
   .brand{gap:8px}
-  nav#tabs{position:fixed;left:0;right:0;bottom:0;z-index:40;display:grid;grid-template-columns:repeat(7,1fr);gap:0;
+  nav#tabs{position:fixed;left:0;right:0;bottom:0;z-index:40;display:grid;grid-template-columns:repeat(8,1fr);gap:0;
     padding:4px 2px calc(4px + env(safe-area-inset-bottom));background:var(--navbg);border-top:1px solid var(--line);
     -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
   nav#tabs button{flex-direction:column;gap:2px;padding:6px 0;font-size:.66rem;border-bottom:0;border-radius:10px;letter-spacing:-.01em;min-width:0}

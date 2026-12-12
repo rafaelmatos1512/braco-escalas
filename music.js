@@ -530,7 +530,8 @@ export function tensionChords(key, mode, chords, useSharps) {
 // cada nota da escala uma vez só, numa oitava, dentro das casas lo..hi: começa na tônica mais grave do trecho
 // e sobe até antes da próxima tônica. Devolve as posições como 'corda,casa' (corda 0 = 6ª).
 const OPEN = [40, 45, 50, 55, 59, 64];
-export function oneOctave(root, notes, lo = 0, hi = 24) {
+// octaves: quantas oitavas a partir da tônica (o arpejo usa 1 ou 2)
+export function oneOctave(root, notes, lo = 0, hi = 24, octaves = 1) {
   const has = new Set(notes), pos = [];
   for (let s = 0; s < 6; s++) for (let f = lo; f <= hi; f++) if (has.has((OPEN[s] + f) % 12)) pos.push({ s, f, m: OPEN[s] + f });
   pos.sort((a, b) => a.m - b.m || b.s - a.s);
@@ -538,7 +539,7 @@ export function oneOctave(root, notes, lo = 0, hi = 24) {
   const out = new Set(), seen = new Set();
   if (!start) return out;
   for (const p of pos) {
-    if (p.m < start.m || p.m >= start.m + 12 || seen.has(p.m)) continue;
+    if (p.m < start.m || p.m > start.m + 12 * octaves || (octaves === 1 && p.m === start.m + 12) || seen.has(p.m)) continue;
     seen.add(p.m); out.add(p.s + ',' + p.f);
   }
   return out;

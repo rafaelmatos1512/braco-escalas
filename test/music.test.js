@@ -169,3 +169,9 @@ test('escalas novas das folhas (nº 1 a 27): notas em C, graus e explicação', 
   assert.equal(scaleChords(0, 'Menor Cigana', false).map(c => c.chord).join(' '), 'Cm Eb+ G Ab B');
   assert.equal(scaleChords(0, 'Hirajoshi', false).map(c => c.chord + ' ' + c.roman).join(', '), 'Cm i, Gsus4 V, Ab bVI');
 });
+
+test('arpejo: 1 oitava acende cada nota do acorde uma vez; 2 oitavas sobe mais uma volta e termina na nota principal', () => {
+  assert.equal(oneOctave(0, [0, 4, 7]).size, 3);              // C E G
+  assert.equal(oneOctave(0, [0, 4, 7], 0, 24, 2).size, 7);    // C E G C E G C
+  assert.equal(oneOctave(0, [0, 4, 7], 0, 24, 1).size, oneOctave(0, [0, 4, 7]).size); // Escalas continua igual
+});

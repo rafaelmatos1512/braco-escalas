@@ -10,6 +10,7 @@
 - Aba Guitarra: power chords, tríades por grupo de cordas (com inversões) e acordes com tensão (7, m7, maj7, 9, 7#9, add9, sus4, 6/9, m7b5) espalhados nas 24 casas.
 - Aba Progressões: 25 progressões em tom maior e 14 em menor, 11 estilos, com busca e filtro de estilo, em qualquer tom, com cada acorde no braço inteiro; opção de ver intervalos (1, 3, 5, b7) no braço.
 - Partes do braço: Escalas em 6 pedaços (0–4 … 20–24) com acordes na mesma parte (Tocar tudo em); em Escalas, Campos, Progressões e Acordes a parte alta vai em 13–16, 17–19 e 20–24; acorde sem forma no trecho usa a mais perto dele.
+- Aba Arpejo: notas do acorde no braço (1 ou 2 oitavas, parte do braço), ouvir subindo e descendo em 3 velocidades, arpejos do campo maior.
 
 - Som (síntese de corda no navegador), tema claro/escuro, cabeçalho fixo com título da aba, barra de abas embaixo no celular.
 

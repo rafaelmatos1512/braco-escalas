@@ -1058,6 +1058,41 @@ function renderEscalas() {
   });
 }
 
+/* ---------- ABA ARPEJO ---------- */
+// mesma ordem da aba Escalas: título, explicação com o botão de ouvir, opções, braço, acordes do campo
+state.atype = 'maior'; state.areg = 'all'; state.aonce = '0'; state.aspeed = '0.42';
+function renderArpejo() {
+  const t = CHORD_TYPES[state.atype], root = state.root;
+  const pcs = t.iv.map(i => (root + i) % 12), cn = spelledChord(root, t.iv, state.sharps, t.letters), names = nameMap(pcs, cn);
+  const nome = cn[0] + t.suffix;
+  $('atype').value = state.atype; $('areg').value = state.areg; $('aonce').value = state.aonce; $('aspeed').value = state.aspeed;
+  $('aTitle').textContent = `Arpejo de ${nome}  (${ptOf(cn[0])}, ${t.label.toLowerCase()})`;
+  $('aInfo').innerHTML =
+    '<p><b>O que é arpejo?</b> É tocar as notas de um acorde <b>uma de cada vez</b>, em vez de todas juntas. Serve para solar em cima do acorde e para treinar o braço.</p>' +
+    `<p>Notas do ${esc(nome)}: <b>${cn.join(' - ')}</b> (${intervalNames(t).join(' · ')})</p>` +
+    `<p>${t.desc}</p>` +
+    `<p>${playBtn('aPlay', 'Ouvir o arpejo')} <span class="hint">Sobe e desce, uma nota de cada vez.</span></p>`;
+  $('aPlay').onclick = () => {
+    const up = [...t.iv.map(i => 48 + root + i), 48 + root + 12], down = up.slice(0, -1).reverse();
+    sequence([...up, ...down], +state.aspeed);
+  };
+  const range = state.areg !== 'all' ? state.areg.split('-').map(Number) : null;
+  drawBoard($('aboard'), 24, { inScale: new Set(pcs), names, rootPc: root, all: false, range,
+    only: state.aonce !== '0' ? oneOctave(root, pcs, ...(range || [0, 24]), +state.aonce) : null });
+  // arpejos do campo harmônico maior da nota escolhida: tocar num troca o arpejo
+  // o tom do campo fica parado ao tocar num acorde dele (só muda pela Nota lá em cima)
+  const key = state.akey ?? root, sp = spelledScale(key, 'Maior', state.sharps);
+  const f = harmonicField(key, 'Maior', state.sharps).map(c => ({ name: c.chord, roman: c.roman, rootPc: c.notes[0], type: c.type }));
+  const cur = f.findIndex(c => c.rootPc === root && c.type === state.atype);
+  $('aChords').innerHTML = `<h3>Arpejos do campo de ${esc(sp[0])} maior</h3>` + seqCards(f, cur) +
+    `<p class="hint">Toque num acorde para ver e ouvir o arpejo dele. Para mudar o tom, escolha outra <b>Nota</b> lá em cima.</p>`;
+  $('aChords').querySelectorAll('.pc').forEach(b => b.onclick = () => {
+    const c = f[+b.dataset.i]; state.akey = key; state.root = c.rootPc; state.atype = c.type; $('root').value = state.root;
+    keepScroll(renderArpejo); refreshDropdowns();
+    const tt = CHORD_TYPES[c.type]; sequence([...tt.iv.map(i => 48 + c.rootPc + i), 60 + c.rootPc], +state.aspeed);
+  });
+}
+
 /* ---------- ABA CAMPOS ---------- */
 function renderCampos() {
   const sel = state.fsel;
@@ -1303,6 +1338,7 @@ function renderTab() {
   queueMicrotask(refreshDropdowns);
   if (state.tab === 'escalas') renderEscalas();
   else if (state.tab === 'campos') renderCampos();
+  else if (state.tab === 'arpejo') renderArpejo();
   else if (state.tab === 'acordes') renderAcordes();
   else if (state.tab === 'guitarra') renderGuitarra();
   else if (state.tab === 'progressoes') renderProgressoes();
@@ -1311,6 +1347,7 @@ function renderTab() {
 const TAB_INFO = {
   escalas: ['Escalas', 'As notas de cada escala desenhadas no braço'],
   campos: ['Campo harmônico', 'Os acordes que combinam em cada escala', 'Campos'],
+  arpejo: ['Arpejo', 'As notas do acorde tocadas uma de cada vez, no braço inteiro'],
   acordes: ['Acordes', 'Como montar qualquer acorde, com filtros e o sistema CAGED'],
   guitarra: ['Guitarra', 'Power chords, tríades e acordes de guitarrista nas 24 casas'],
   progressoes: ['Progressões', 'Sequências de acordes prontas ou montadas por você, em qualquer tom'],
@@ -1329,11 +1366,11 @@ function setTab(t) {
   state.tab = t;
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
   Object.keys(TAB_INFO).forEach(x => $('tab-' + x).hidden = x !== t);
-  $('root').closest('.bar').hidden = t !== 'escalas' && t !== 'campos';
+  $('root').closest('.bar').hidden = !['escalas', 'campos', 'arpejo'].includes(t);
   render(); window.scrollTo(0, 0); nowBar();
 }
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => setTab(b.dataset.tab));
-$('root').onchange = e => { state.root = +e.target.value; state.sel = null; state.fsel = null; render(); };
+$('root').onchange = e => { state.akey = null; state.root = +e.target.value; state.sel = null; state.fsel = null; render(); };
 $('sharps').onchange = e => { state.sharps = e.target.checked; fillRoots(); render(); };
 $('all').onchange = e => { state.all = e.target.checked; render(); };
 $('hide').onchange = e => { state.hide = e.target.value === '1'; state.revealed.clear(); render(); };
@@ -1388,7 +1425,7 @@ function segmentize(id) {
   const sync = () => box.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === sel.value));
   sync();
 }
-['hide', 'ereg', 'eonce', 'region', 'copen', 'cbarre', 'cbass', 'cmin', 'gkind', 'gtri', 'gset', 'glabels', 'pmode', 'plabels'].forEach(segmentize);
+['areg', 'aonce', 'aspeed', 'hide', 'ereg', 'eonce', 'region', 'copen', 'cbarre', 'cbass', 'cmin', 'gkind', 'gtri', 'gset', 'glabels', 'pmode', 'plabels'].forEach(segmentize);
 
 // listas longas: menu próprio no lugar da lista nativa do navegador
 const dropdowns = [];
@@ -1437,7 +1474,9 @@ $('ereg').onchange = e => { state.ereg = e.target.value; render(); };
 $('eonce').onchange = e => { state.eonce = e.target.value; render(); };
 $('scale').onchange = e => { state.scale = e.target.value; state.sel = null; render(); };
 fillChordSelects();
-dropdown('root', 3); dropdown('scale'); dropdown('ctype'); dropdown('gext');
+if (!$('atype').options.length) CHORD_ORDER.filter(k => k !== '5').forEach(k => $('atype').add(new Option(CHORD_TYPES[k].label, k)));
+[['atype', 'atype'], ['areg', 'areg'], ['aonce', 'aonce'], ['aspeed', 'aspeed']].forEach(([id, k]) => $(id).onchange = e => { state[k] = e.target.value; render(); });
+dropdown('root', 3); dropdown('atype'); dropdown('scale'); dropdown('ctype'); dropdown('gext');
 
 observe(() => document.documentElement.style.setProperty('--head-h', $('head').offsetHeight + 'px'), $('head'));
 window.addEventListener('scroll', () => $('head').classList.toggle('stuck', scrollY > 4), { passive: true });
