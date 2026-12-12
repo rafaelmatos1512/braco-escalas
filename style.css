@@ -508,3 +508,27 @@ dialog#tunerDlg .small{color:var(--mut);font-size:.85rem;margin:0 0 10px}
 #nowBar .nbbtn:disabled{background:none;color:var(--mut);opacity:.45;cursor:default;filter:none;transform:none}
 #nowBar button:focus-visible{outline:3px solid var(--fg);outline-offset:2px}
 @media (max-width:760px){ .top{flex-wrap:wrap} #nowBar{order:3;flex-basis:100%;margin:6px 0 2px} }
+
+/* computador (Windows, Chrome): tudo mais junto, para caber numa tela só */
+@media (min-width:761px){
+  main{padding:10px 16px}
+  h2{margin:2px 0 6px}
+  h3{margin:12px 0 6px}
+  .box{padding:8px 12px;margin:6px 0}
+  .box p,.fpanel p{margin:4px 0}
+  .board-wrap{padding:4px;margin:6px 0}
+  .opts,.controls{gap:8px 12px;margin-bottom:8px}
+  .roots{gap:6px;margin-bottom:6px}
+  .roots button{padding:6px 10px;min-width:52px}
+  .pseq{gap:6px;margin:6px 0;grid-template-columns:repeat(auto-fill,minmax(calc(96px * var(--fs)),1fr))}
+  .pc svg{max-width:96px}
+  .scard{padding:8px 10px;margin:6px 0}
+  .legend{margin:2px 0}
+  /* Campos: quadro do acorde aberto */
+  #fieldCards .fpanel.frow{padding:8px 12px}
+  #fieldCards .frow h3{margin:8px 0 4px}
+  #fieldCards .fboard svg{max-height:190px}
+  #fieldCards .frow .shapes{grid-template-columns:repeat(auto-fill,minmax(calc(104px * var(--fs)),1fr));gap:6px}
+  .fpanel .vc svg{max-width:104px}
+  #fOpts{padding:6px 10px}
+}

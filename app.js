@@ -1211,8 +1211,7 @@ function fieldDetail(f, where) {
   const none = !shapes.length ? '<p class="hint">Nenhuma forma deste acorde nessa parte do braço. Escolha outra em <b>Tocar tudo em</b>.</p>'
     : shapes.near ? '<p class="hint">Este acorde não tem forma nessa parte do braço; aparece a forma mais perto dela.</p>' : '';
   return `<button type="button" class="close" id="fClose" aria-label="Fechar">✕</button>
-    <p><b class="big">${f.chord}</b> — ${ptOf(rootName)}, ${t.label.toLowerCase()} · grau <b>${f.roman}</b> de ${where}</p>
-    <p>Notas: <b>${cn.join(' - ')}</b></p>
+    <p><b class="big">${f.chord}</b> — ${ptOf(rootName)}, ${t.label.toLowerCase()} · grau <b>${f.roman}</b> de ${where} · notas <b>${cn.join(' - ')}</b></p>
     <p>${playBtn('fPlay', 'Ouvir')} <button type="button" class="link" id="fMore">Ver todas as formas e o braço inteiro →</button></p>
     \u0000<div class="shapes">${shapes.map((v, i) => `<button type="button" class="vc" data-i="${i}">${chordSvg(v, f.notes[0], names)}<small>${v.minF > 0 ? 'Casa ' + v.minF : 'Posição aberta'}</small></button>`).join('')}</div>${more}${none}`;
 }
