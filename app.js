@@ -340,11 +340,10 @@ function renderProgressoes() {
   let html = `<h2>${ed ? 'Montando: ' : ''}${esc(cur.name)} em ${keyName} ${p.mode}</h2>${cur.desc ? `<p>${cur.desc}</p>` : ''}`;
   if (!chords.length) html += '<p><b>Ainda não há acordes.</b> Escolha os acordes logo abaixo: cada um entra no fim da sequência, um ao lado do outro.</p>';
   else {
-    html += `${seqCards(chords, p.step)}${outNote}`;
+    html += `<div id="pBoardSlot"></div>${seqCards(chords, p.step)}${outNote}`; // mesma ordem de Escalas: braço, acordes, Tocar tudo em
     if (ed) html += `<div class="eact"><span>Acorde escolhido: <b>${p.step + 1}º — ${c.name}</b></span>` +
       '<button type="button" id="eLeft">← Mover</button><button type="button" id="eRight">Mover →</button>' +
       '<button type="button" id="eDup">Repetir</button><button type="button" id="eRm" class="danger">Tirar</button></div>';
-    html += '<div id="pBoardSlot"></div>'; // o braço vem logo abaixo dos acordes
     html += playRow;
     if (chords.length) {
       const rk = progRegKey(), cur = p.allReg && p.allReg.k === rk ? p.allReg.r : '';
@@ -1076,6 +1075,7 @@ function renderCampos() {
   $('fieldCards').classList.toggle('ten', fk === 'ten'); // nomes longos (Bm7(b5)): 4 por linha para não encavalar
   // o campo escolhido abre embaixo de todos os cartões: os 7 acordes lado a lado, com o desenho de cada um
   const sname = sel && sel.scale;
+  parkFOpts(); // tira as opções de dentro do quadro antes de redesenhar
   $('fieldCards').innerHTML = Object.keys(SCALES).map(name => {
     const f = fieldOf(name);
     if (!f) return '';
@@ -1086,6 +1086,7 @@ function renderCampos() {
     const card = `<div class="scard${name === sname ? ' active' : ''}"><div class="name">${spelledScale(state.root, name, state.sharps)[0]} ${name}</div><div class="row">${cells}</div></div>`;
     return card;
   }).join('') + (sel ? fieldRow(fieldOf(sname), sel.idx, sname) : ''); // os cartões todos em cima; o detalhe abre embaixo deles
+  placeFOpts();
   document.querySelectorAll('#fieldCards .cell').forEach(c => c.onclick = () => pickField(c.dataset.s, +c.dataset.i, true));
   $('fpanel').hidden = true;
   document.body.classList.remove('sheet-open');
@@ -1101,7 +1102,7 @@ function pickField(name, i, fromCell) {
     // o que foi tocado fica no mesmo lugar da tela (a fila de desenhos ou o cartão da escala)
     const anchor = () => fromCell ? document.querySelector(`#fieldCards .cell[data-s="${CSS.escape(name)}"]`) : $('frow').querySelector('.pseq');
     const before = anchor().getBoundingClientRect().top;
-    $('frow').outerHTML = fieldRow(fieldOf(name), i, name);
+    parkFOpts(); $('frow').outerHTML = fieldRow(fieldOf(name), i, name); placeFOpts();
     document.querySelectorAll(`#fieldCards .cell[data-s="${CSS.escape(name)}"]`).forEach(b => b.classList.toggle('on', +b.dataset.i === i));
     bindFrow();
     scrollBy(0, anchor().getBoundingClientRect().top - before);
@@ -1109,6 +1110,9 @@ function pickField(name, i, fromCell) {
   }
   campoHold(name);
 }
+// Desenho e Tocar tudo em: com um acorde aberto, ficam logo abaixo dos acordes (como em Escalas); senão, no alto
+const parkFOpts = () => { const o = $('fOpts'); if (o.parentElement !== $('tab-campos')) document.querySelector('#tab-campos .clayout').before(o); };
+const placeFOpts = () => { const slot = $('fOptsSlot'); if (slot) slot.replaceWith($('fOpts')); else parkFOpts(); };
 function bindFrow() {
   const sel = state.fsel, f = fieldOf(sel.scale), c = f[sel.idx];
   $('frow').querySelectorAll('.pc').forEach(b => b.onclick = () => pickField(sel.scale, +b.dataset.i, false));
@@ -1142,9 +1146,12 @@ function fieldRow(f, idx, name) {
     const t = CHORD_TYPES[c.type], rn = c.rn || c.chord.replace(/[m°+]$/, '');
     return { name: c.chord, roman: c.roman, rootPc: c.notes[0], pcs: c.notes, names: spellChordFromRoot(rn, t.iv, t.letters), v: fieldShapes(c)[0] || bestVoicing(c.notes[0], c.type) };
   });
-  return `<div class="fpanel frow" id="frow">${fieldDetail(f[idx], spelledScale(state.root, name, state.sharps)[0] + ' ' + name)}` +
+  // mesma ordem da aba Escalas: braço, acordes, Tocar tudo em; depois as formas do acorde
+  const [head, shapes] = fieldDetail(f[idx], spelledScale(state.root, name, state.sharps)[0] + ' ' + name).split('\u0000');
+  return `<div class="fpanel frow" id="frow">${head}` +
+    `<h3>${f[idx].chord} no braço inteiro (casas 1 a 24)</h3><div class="board-wrap fboard"><div id="fboard"></div></div>` +
     `<h3>Os ${f.length} acordes ${f.length === 7 && harmonicField(state.root, name, state.sharps) ? 'do campo' : 'da escala'}</h3>${seqCards(chords, idx)}` +
-    `<h3>${f[idx].chord} no braço inteiro (casas 1 a 24)</h3><div class="board-wrap fboard"><div id="fboard"></div></div></div>`;
+    `<div id="fOptsSlot"></div><h3>Formas de ${f[idx].chord}</h3>${shapes}</div>`;
 }
 // as formas mais fáceis de um acorde do campo (até 4)
 // as formas de um acorde do campo, conforme o Desenho e a parte do braço escolhidos (até 4)
@@ -1172,7 +1179,7 @@ function fieldDetail(f, where) {
     <p><b class="big">${f.chord}</b> — ${ptOf(rootName)}, ${t.label.toLowerCase()} · grau <b>${f.roman}</b> de ${where}</p>
     <p>Notas: <b>${cn.join(' - ')}</b></p>
     <p>${playBtn('fPlay', 'Ouvir')} <button type="button" class="link" id="fMore">Ver todas as formas e o braço inteiro →</button></p>
-    <div class="shapes">${shapes.map((v, i) => `<button type="button" class="vc" data-i="${i}">${chordSvg(v, f.notes[0], names)}<small>${v.minF > 0 ? 'Casa ' + v.minF : 'Posição aberta'}</small></button>`).join('')}</div>${more}${none}`;
+    \u0000<div class="shapes">${shapes.map((v, i) => `<button type="button" class="vc" data-i="${i}">${chordSvg(v, f.notes[0], names)}<small>${v.minF > 0 ? 'Casa ' + v.minF : 'Posição aberta'}</small></button>`).join('')}</div>${more}${none}`;
 }
 function clearChordFilters() {
   state.cf = { region: 'all', open: 'any', barre: 'any', bass: 'root', min: 4 };
