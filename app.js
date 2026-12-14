@@ -1284,7 +1284,7 @@ function renderAcordes() {
   $('cMore').innerHTML = $('cMoreTop').innerHTML = moreHtml;
   document.querySelectorAll('.cMoreB').forEach(b => b.onclick = () => { state.cLimit += SHOW_STEP; renderAcordes(); });
   document.querySelectorAll('.cLessB').forEach(b => b.onclick = () => { state.cLimit = SHOW_STEP; if (state.cvoice && +state.cvoice.slice(1) >= SHOW_STEP && state.cvoice[0] === 'v') state.cvoice = null; renderAcordes(); $('voicings').scrollTop = 0; $('voicings').scrollIntoView(); tabJump = true; });
-  $('cagedWrap').hidden = !cg;
+  $('cagedWrap').hidden = $('cagedTxt').hidden = !cg; // explicação do CAGED fica no fim da tela
   $('caged').innerHTML = caged.map((v, i) => card(v, 'c' + i, `<b class="shape">Forma de ${v.shape}</b>`, where(v))).join('');
   $('voicings').innerHTML = list.map((v, i) =>
     card(v, 'v' + i, '', `${where(v)} · ${v.fingers} dedo${v.fingers === 1 ? '' : 's'}`)).join('');
