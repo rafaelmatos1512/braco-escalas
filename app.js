@@ -556,6 +556,11 @@ function baseChords() {
     const saved = items && items[i].f && items[i].fk === b.key && !items[i].fd ? items[i].f : null; // forma que você escolheu em Progressões
     const f = lk && L.frets[i] ? L.frets[i] : saved;
     x.v = f ? (findVoicing(allPositions(x.rootPc, x.type, CHORD_TYPES[x.type].iv), f) || shapeOf(f)) : bestVoicing(x.rootPc, x.type);
+    // Tocar tudo em: todas as formas naquela parte do braço (sem forma lá, a mais perto)
+    if (b.reg) {
+      const all = allPositions(x.rootPc, x.type, CHORD_TYPES[x.type].iv);
+      x.v = filterVoicings(all, { region: b.reg, open: 'any', barre: 'any', bass: 'any', min: 0 })[0] || nearestInRegion(all, b.reg) || x.v;
+    }
   });
   b.shown = chords;
   return { name, chords };
@@ -640,8 +645,12 @@ function renderBase() {
     (b.playing && b.mudo ? '<p class="hint"><b>Sem som:</b> a sua gravação está tocando; a base anda junto só para mostrar os acordes. Ajuste o <b>Andamento</b> para acompanhar a gravação.</p>' : '') +
     `<p class="hint">${b.playing ? 'Tocando em ciclo, sem parar. Toque em Parar quando quiser.' : 'Toque em Tocar. A base repete a sequência até você parar.'}</p></div>` +
     // desenhos do lado do texto (embaixo dele quando a tela é estreita); o braço fica embaixo, de ponta a ponta
-    (b.hide ? '</div>' : '<div class="bvis"><div><small>Agora</small><div id="bNow"></div></div><div class="nx"><small>Em seguida</small><div id="bNext"></div></div></div></div><div class="board-wrap"><div id="bBoard"></div></div>');
+    (b.hide ? '</div>' : '<div class="bvis"><div><small>Agora</small><div id="bNow"></div></div><div class="nx"><small>Em seguida</small><div id="bNext"></div></div></div></div><div class="board-wrap"><div id="bBoard"></div></div>') +
+    // como nas outras telas: a parte do braço logo abaixo do braço
+    '<div class="roots preg"><b>Tocar tudo em:</b> ' + [['', 'Normal'], ['1', 'Início (1–4)'], ['2', 'Meio (5–8)'], ['3', 'Agudo (9–12)'], ...REG_HIGH]
+      .map(([k, l]) => `<button type="button" data-breg="${k}" class="${k === (b.reg || '') ? 'on' : ''}">${l}</button>`).join('') + '</div>';
   $('bPlay').onclick = () => b.playing ? stopBase() : startBase();
+  $('bPlayer').querySelectorAll('[data-breg]').forEach(x => x.onclick = () => { b.reg = x.dataset.breg; baseChanged(); });
   paintVis(b.cur);
   $('bOpts').innerHTML =
     `<div class="roots preg"><b>Andamento:</b> ${seg(BPMS.map(([v, l]) => [v, `${l} (${v})`]), b.bpm, 'bpm')}</div>` +
