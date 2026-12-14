@@ -532,3 +532,6 @@ dialog#tunerDlg .small{color:var(--mut);font-size:.85rem;margin:0 0 10px}
   .fpanel .vc svg{max-width:104px}
   #fOpts{padding:6px 10px}
 }
+
+#chordInfo .big{font-size:1.35rem}
+#chordInfo .play,#aInfo .play{margin-left:8px;vertical-align:middle}

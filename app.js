@@ -1068,10 +1068,8 @@ function renderArpejo() {
   $('atype').value = state.atype; $('areg').value = state.areg; $('aonce').value = state.aonce; $('aspeed').value = state.aspeed;
   $('aTitle').textContent = `Arpejo de ${nome}  (${ptOf(cn[0])}, ${t.label.toLowerCase()})`;
   $('aInfo').innerHTML =
-    '<p><b>O que é arpejo?</b> É tocar as notas de um acorde <b>uma de cada vez</b>, em vez de todas juntas. Serve para solar em cima do acorde e para treinar o braço.</p>' +
-    `<p>Notas do ${esc(nome)}: <b>${cn.join(' - ')}</b> (${intervalNames(t).join(' · ')})</p>` +
-    `<p>${t.desc}</p>` +
-    `<p>${playBtn('aPlay', 'Ouvir o arpejo')} <span class="hint">Sobe e desce, uma nota de cada vez.</span></p>`;
+    `<p>Notas: <b>${cn.join(' - ')}</b> (${intervalNames(t).join(' · ')}) ${playBtn('aPlay', 'Ouvir o arpejo')}</p>` +
+    '<p class="hint"><b>Arpejo</b> é tocar as notas do acorde uma de cada vez, em vez de todas juntas. O botão toca subindo e descendo.</p>';
   $('aPlay').onclick = () => {
     const up = [...t.iv.map(i => 48 + root + i), 48 + root + 12], down = up.slice(0, -1).reverse();
     sequence([...up, ...down], +state.aspeed);
@@ -1268,16 +1266,12 @@ function renderAcordes() {
     `<button type="button" data-p="${i}" class="${i === rootPc ? 'on' : ''}">${dual(i)}</button>`).join('');
   document.querySelectorAll('#chordRoots button').forEach(b => b.onclick = () => { state.croot = +b.dataset.p; state.cvoice = null; renderAcordes(); });
 
-  const count = !filtered.length
-    ? 'Nenhuma forma com esses filtros. O acorde existe: os filtros é que estão apertados demais.'
-    : filtered.length > list.length
-      ? `Mostrando as ${list.length} formas mais fáceis (de ${filtered.length} encontradas). Toque numa para ver os detalhes.`
-      : `${filtered.length} forma${filtered.length === 1 ? '' : 's'} de tocar, das mais fáceis para as mais difíceis. Toque numa para ver os detalhes.`;
+  // compacto: nome, notas e ouvir numa linha; explicação curta; o número de formas vai no título da lista
+  $('cCount').textContent = filtered.length ? `(${filtered.length})` : '';
   $('chordInfo').innerHTML =
-    `<p><b>${cn[0]}${t.suffix}</b> — ${ptOf(cn[0])} ${t.label.toLowerCase()}</p>` +
-    `<p>Notas do acorde: <b>${cn.join(' - ')}</b></p><p>${t.desc}</p><p>${count}</p>` +
-    (filtered.length ? '' : '<p><button type="button" class="link" id="clearCf">Limpar os filtros e ver as formas</button></p>') +
-    `<p>${playBtn('playChord', 'Ouvir o acorde')}</p>`;
+    `<p><b class="big">${cn[0]}${t.suffix}</b> — ${ptOf(cn[0])} ${t.label.toLowerCase()} · notas <b>${cn.join(' - ')}</b> ${playBtn('playChord', 'Ouvir')}</p>` +
+    `<p class="hint">${t.desc}</p>` +
+    (filtered.length ? '' : '<p>Nenhuma forma com esses filtros. <button type="button" class="link" id="clearCf">Limpar os filtros</button></p>');
   if ($('clearCf')) $('clearCf').onclick = () => { clearChordFilters(); state.cvoice = null; renderAcordes(); };
 
   const card = (v, id, head, foot) =>
