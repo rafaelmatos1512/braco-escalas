@@ -170,7 +170,7 @@ function renderGuitarra() {
   const v = g.pos !== null ? list[g.pos] : null;
   $('gPlay').onclick = () => strumV(v || list[0]);
   $('gSel').innerHTML = v ? `<p><b>Como tocar:</b></p>${howTo(v, names)}<p>Toque na forma de novo para ver todas as posições.</p>`
-    : '<p>Abaixo: todas as notas deste acorde no braço inteiro. Toque numa forma acima para ver só ela.</p>';
+    : ''; $('gSel').hidden = !v; // fica embaixo do braço, só com uma forma escolhida
   drawBoard($('board4'), 24, { inScale: new Set(pcs), names: shown, rootPc: g.root, all: false, exact: v ? v.frets : null });
 }
 
