@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { noteToMidi, placeNote, parseSong, upDown, chordEvent, eventFrets, totalBeats, scoreSvg, midiOf } from '../tab.js';
+import { noteToMidi, placeNote, parseSong, upDown, chordEvent, eventFrets, totalBeats, scoreSvg, midiOf, transposeEv, validTab } from '../tab.js';
 import { SONGS } from '../songs.js';
 
 test('nota escrita -> midi', () => {
@@ -41,4 +41,22 @@ test('desenho: um grupo por evento, com tablatura e partitura', () => {
   assert.equal((svg.match(/<g data-i=/g) || []).length, ev.length);
   assert.ok(svg.includes('class="tn"') && svg.includes('class="nh'));
   assert.ok(!scoreSvg(ev, { staff: false }).includes('class="nh'));
+});
+
+test('mudar o tom: mesma corda quando dá; nota que sai do violão devolve null', () => {
+  const ev = [{ n: [[5, 0]], d: 1 }, { n: [[2, 2], [3, 1]], d: 2 }];
+  assert.deepEqual(transposeEv(ev, 2), [{ n: [[5, 2]], d: 1 }, { n: [[2, 4], [3, 3]], d: 2 }]);
+  const down = transposeEv(ev, -1); // 1ª corda solta desce: vai para a 2ª corda casa 4
+  assert.deepEqual(down[0].n.map(midiOf), [63]);
+  assert.deepEqual(down[1].n.map(midiOf), [51, 55]);
+  assert.equal(transposeEv([{ n: [[0, 0]], d: 1 }], -1), null); // abaixo do Mi grave
+  assert.deepEqual(transposeEv(transposeEv(ev, 12), -12).map(e => e.n.map(midiOf)), ev.map(e => e.n.map(midiOf)));
+});
+
+test('validTab aceita música boa e recusa lixo', () => {
+  assert.ok(validTab({ id: 't1', name: 'X', ev: [{ n: [[0, 3]], d: 1 }, { n: [], d: 0.5 }] }));
+  assert.ok(!validTab({ id: 't1', name: 'X', ev: [{ n: [[6, 3]], d: 1 }] }));
+  assert.ok(!validTab({ id: 't1', name: 'X', ev: [{ n: [[0, 3]], d: 0 }] }));
+  assert.ok(!validTab({ name: 'X', ev: [] }));
+  assert.ok(!validTab(null));
 });

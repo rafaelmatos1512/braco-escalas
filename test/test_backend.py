@@ -16,7 +16,7 @@ def tearDownModule():
 class Funcoes(unittest.TestCase):
     def setUp(self):
         self.db = B.conectar()
-        for t in ('sessoes', 'faixas', 'progressoes', 'usuarios'):
+        for t in ('sessoes', 'faixas', 'progressoes', 'musicas', 'usuarios'):
             self.db.execute(f'DELETE FROM {t}')
         self.db.commit()
 
@@ -130,6 +130,16 @@ class Funcoes(unittest.TestCase):
         with self.assertRaises(B.Erro):
             B.gravar_progressoes(self.db, a, {'nao': 'lista'})
 
+    def test_musicas(self):
+        a = B.cadastrar(self.db, 'A', 'a@a.com', 'senha1234')
+        self.assertIsNone(B.ler_musicas(self.db, a)['musicas'])
+        B.gravar_musicas(self.db, a, [{'id': 't1', 'name': 'X', 'ev': []}], [{'name': 'L', 'url': 'https://x'}])
+        d = B.ler_musicas(self.db, a)
+        self.assertEqual(d['musicas'][0]['name'], 'X')
+        self.assertEqual(d['links'][0]['url'], 'https://x')
+        with self.assertRaises(B.Erro):
+            B.gravar_musicas(self.db, a, 'nao', [])
+
     def test_importar_pasta_mantem_as_subpastas(self):
         a = B.cadastrar(self.db, 'A', 'a@a.com', 'senha1234')
         pen = tempfile.mkdtemp(dir=TMP)
@@ -238,7 +248,7 @@ class Servidor(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         db = B.conectar()
-        for t in ('sessoes', 'faixas', 'progressoes', 'usuarios'):
+        for t in ('sessoes', 'faixas', 'progressoes', 'musicas', 'usuarios'):
             db.execute(f'DELETE FROM {t}')
         db.commit(); db.close()
         serve.limite = B.Limite()
@@ -297,6 +307,9 @@ class Servidor(unittest.TestCase):
         r, d = self.req('PUT', '/api/progressoes', {'progressoes': [{'name': 'A'}]}, cookie=cookie)
         self.assertEqual(r.status, 200)
         self.assertEqual(json.loads(self.req('GET', '/api/progressoes', cookie=cookie)[1])['progressoes'], [{'name': 'A'}])
+        r, d = self.req('PUT', '/api/musicas', {'musicas': [{'id': 'm'}], 'links': []}, cookie=cookie)
+        self.assertEqual(r.status, 200)
+        self.assertEqual(json.loads(self.req('GET', '/api/musicas', cookie=cookie)[1])['musicas'], [{'id': 'm'}])
 
         r, _ = self.req('POST', '/api/sair', {}, cookie=cookie)
         self.assertIn('Max-Age=0', r.getheader('Set-Cookie'))
@@ -326,7 +339,7 @@ class ServidorSimples(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         db = B.conectar()
-        for t in ('sessoes', 'faixas', 'progressoes', 'usuarios'):
+        for t in ('sessoes', 'faixas', 'progressoes', 'musicas', 'usuarios'):
             db.execute(f'DELETE FROM {t}')
         db.commit(); db.close()
         cls.antes, serve.LOGIN = serve.LOGIN, False

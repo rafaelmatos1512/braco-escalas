@@ -225,6 +225,7 @@
     <div id="mList" class="plist"></div>
     <h3>As minhas</h3>
     <div id="mMine" class="plist"></div>
+    <p id="mBackup" class="mbtns"></p>
     <div id="mNet" class="box"></div>
   </section>
 
@@ -284,8 +285,11 @@
     <details class="guide"><summary><span class="gi" data-icon="musicas"></span>Músicas — tablatura e partitura</summary>
       <ul>
         <li><b>Tablatura</b>: as 6 linhas são as cordas (a de cima é a 1ª, a mais fina) e o número é a casa para apertar; 0 = corda solta. <b>Partitura</b>: as notas na pauta, como no piano.</li>
-        <li><b>Músicas prontas</b>: melodias conhecidas (Ode à Alegria, Noite Feliz…). Toque em <b>Tocar</b>: a nota da vez acende na tablatura e no braço. <b>Devagar</b> ajuda a acompanhar.</li>
-        <li><b>+ Escrever uma música</b>: escolha a duração e toque nas casas do braço, uma nota depois da outra. <b>Notas juntas: Sim</b> forma um acorde. <b>Desfazer</b> tira a última. Depois, <b>Guardar</b>.</li>
+        <li><b>Músicas prontas</b>: melodias conhecidas (Ode à Alegria, Noite Feliz…). Toque em <b>Tocar</b>: a nota da vez acende na tablatura e no braço. <b>Devagar</b> ajuda a acompanhar e <b>Repetir: Sem parar</b> fica tocando em volta.</li>
+        <li>Toque numa <b>nota da tablatura</b> para ouvir só ela; o <b>Tocar</b> passa a começar dali (bom para treinar um pedaço). <b>Mudar o tom</b> sobe ou desce a música toda.</li>
+        <li><b>+ Escrever uma música</b>: escolha a duração e toque nas casas do braço, uma nota depois da outra. <b>Notas juntas: Sim</b> forma um acorde. Para corrigir, toque na nota da tablatura: dá para apagar, mudar a duração ou pôr notas no meio. <b>Desfazer</b> volta o último passo. Depois, <b>Guardar</b>.</li>
+        <li><b>← Voltar</b> sai do editor. Se houver mudança sem guardar, o app pergunta antes. Se o computador desligar no meio, a música volta como rascunho.</li>
+        <li><b>🖨 Imprimir</b> abre a música numa folha limpa. <b>Guardar cópia no computador</b> cria um arquivo com as suas músicas e links, para guardar num pen drive; <b>Abrir uma cópia</b> traz de volta.</li>
         <li><b>Procurar na internet</b>: escreva o nome da música e toque num site (Cifra Club, Songsterr…). A página abre fora do app; guarde o link em <b>Meus links</b>.</li>
         <li>Em <b>Escalas</b>, <b>Arpejo</b> e <b>Progressões</b>, o quadro <b>Ver em tablatura e partitura</b> mostra o que está no braço escrito das duas formas.</li>
       </ul>
@@ -481,6 +485,15 @@
   <button type="button" class="close" id="contaClose" aria-label="Fechar">✕</button>
   <h2 id="contaTitle">Sua conta</h2>
   <div id="contaBody"></div>
+</dialog>
+<dialog id="mLeaveDlg" aria-labelledby="mLeaveTitle">
+  <h2 id="mLeaveTitle">Sair sem guardar?</h2>
+  <p>Você mudou esta música e ainda não guardou. Se sair agora, as mudanças se perdem.</p>
+  <div class="dlg-actions">
+    <button type="button" class="play" id="mLvSave">Guardar e sair</button>
+    <button type="button" class="lvdrop" id="mLvDrop">Sair e perder as mudanças</button>
+    <button type="button" class="link" id="mLvStay">Continuar escrevendo</button>
+  </div>
 </dialog>
 <dialog id="helpDlg" aria-labelledby="helpTitle">
   <button type="button" class="close" id="helpClose" aria-label="Fechar">✕</button>

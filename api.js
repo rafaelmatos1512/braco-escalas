@@ -39,3 +39,5 @@ export const audioUrl = id => `/api/faixas/${id}/audio`;
 
 export const lerProgs = () => req('GET', '/api/progressoes');
 export const gravarProgs = lista => req('PUT', '/api/progressoes', { progressoes: lista });
+export const lerMusicas = () => req('GET', '/api/musicas');
+export const gravarMusicas = (musicas, links) => req('PUT', '/api/musicas', { musicas, links });

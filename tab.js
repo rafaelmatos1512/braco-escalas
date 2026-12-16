@@ -59,6 +59,29 @@ export const chordEvent = (frets, d = 4) => ({ n: frets.map((f, s) => (f >= 0 ? 
 export const eventFrets = e => { const fr = [-1, -1, -1, -1, -1, -1]; e.n.forEach(([s, f]) => { fr[s] = f; }); return fr; };
 export const totalBeats = ev => ev.reduce((t, e) => t + e.d, 0);
 
+// muda o tom de tudo em k meios-tons; a nota fica na mesma corda quando dá, senão vai para outra perto.
+// Devolve null se alguma nota sair do violão ou se duas notas de um acorde caírem na mesma corda.
+export function transposeEv(ev, k) {
+  const out = [];
+  for (const e of ev) {
+    const n = [];
+    for (const [s, f] of e.n) {
+      const p = f + k >= 0 && f + k <= 22 ? [s, f + k] : placeNote(midiOf([s, f]) + k, Math.max(2, Math.min(12, f + k)));
+      if (!p || n.some(q => q[0] === p[0])) return null;
+      n.push(p);
+    }
+    out.push({ n, d: e.d });
+  }
+  return out;
+}
+
+// confere uma música guardada (do navegador, do servidor ou de um arquivo) antes de usar
+export function validTab(t) {
+  return !!t && typeof t.id === 'string' && typeof t.name === 'string' && Array.isArray(t.ev) && t.ev.length <= 5000 &&
+    t.ev.every(e => e && Array.isArray(e.n) && typeof e.d === 'number' && e.d > 0 && e.d <= 16 &&
+      e.n.every(p => Array.isArray(p) && Number.isInteger(p[0]) && p[0] >= 0 && p[0] <= 5 && Number.isInteger(p[1]) && p[1] >= 0 && p[1] <= 24));
+}
+
 /* ---------- desenho ---------- */
 // nome escrito de uma nota tocada (o violão escreve uma oitava acima): letra, acidente e posição na pauta
 function written(sounding, spell) {
@@ -105,7 +128,7 @@ export function scoreSvg(ev, { staff = true, tab = true, sharps = true, spell = 
         if (tab) out += `<line x1="${x0 - 6}" x2="${x0 - 6}" y1="${tTop}" y2="${tTop + 60}" class="bl"/>`;
       }
       const cx = x0 + Math.min(w / 2, 16);
-      out += `<g data-i="${i}">`;
+      out += `<g data-i="${i}"><rect x="${x0 - 3}" y="${top}" width="${w}" height="${ST + TB + 4}" class="hit"/>`;
       if (staff) out += noteGlyphs(e, cx, sTop, spell);
       if (tab) {
         for (const [s, f] of e.n) {
@@ -136,7 +159,7 @@ function noteGlyphs(e, cx, sTop, spell) {
     return out;
   }
   const notes = e.n.map(p => written(midiOf(p), spell)).sort((a, b) => a.pos - b.pos);
-  const hollow = e.d >= 2, stem = e.d < 4, dotted = [0.75, 1.5, 3, 6].includes(e.d);
+  const hollow = e.d >= 2, stem = e.d < 4, dotted = [0.375, 0.75, 1.5, 3, 6].includes(e.d);
   // linhas suplementares
   const lo = notes[0].pos, hi = notes[notes.length - 1].pos;
   for (let p = 28; p >= lo; p -= 2) out += `<line x1="${cx - 10}" x2="${cx + 10}" y1="${y(p)}" y2="${y(p)}" class="sl"/>`;

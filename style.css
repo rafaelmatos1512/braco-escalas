@@ -570,4 +570,20 @@ dialog#tunerDlg .small{color:var(--mut);font-size:.85rem;margin:0 0 10px}
 .mnet button{font:inherit;padding:8px 14px;border-radius:10px;border:2px solid var(--border);background:var(--card);color:var(--fg);cursor:pointer}
 .mlinks p{margin:4px 0}
 .mlinks a{color:var(--acc)}
+/* Músicas: voltar, rascunho, nota marcada, tocar nas notas do desenho, sair sem guardar */
+button.back{font:inherit;font-weight:700;padding:8px 16px;border-radius:10px;border:2px solid var(--border);background:var(--inner);color:var(--fg);cursor:pointer}
+.mdraft{border:2px dashed var(--acc);border-radius:12px;padding:8px 12px;margin:8px 0}
+.mdraft p{margin:4px 0}
+.msel{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 6px;padding:6px 10px;border-radius:10px;background:rgba(56,189,248,.12)}
+.msel button{font:inherit;padding:6px 12px;border-radius:10px;border:2px solid var(--border);background:var(--card);color:var(--fg);cursor:pointer}
+.msel .hint{margin:0}
+.tabsvg .hit{fill:transparent}
+.tabsvg.pick g[data-i]{cursor:pointer}
+.tabsvg.pick g[data-i]:hover .hit{fill:rgba(148,163,184,.12)}
+.tabsvg g.sel .hit{fill:rgba(56,189,248,.22)}
+.tabsvg g.on .hit{fill:rgba(245,158,11,.14)}
+dialog#mLeaveDlg{width:min(92vw,440px);border:2px solid var(--acc);border-radius:18px;padding:20px 20px 16px;background:var(--card);color:var(--fg);box-shadow:0 20px 60px #000a}
+dialog#mLeaveDlg::backdrop{background:rgba(0,0,0,.55)}
+dialog#mLeaveDlg h2{margin:0 0 8px;font-size:1.4rem}
+dialog#mLeaveDlg .lvdrop{font:inherit;font-weight:700;padding:10px 16px;border-radius:12px;border:2px solid #ef4444;background:transparent;color:#ef4444;cursor:pointer}
 @media (max-width:760px){ nav#tabs button{font-size:.58rem} }

@@ -40,6 +40,8 @@ CREATE TABLE IF NOT EXISTS faixas (
   origem TEXT NOT NULL DEFAULT '', original INTEGER, criado TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS progressoes (
   usuario INTEGER PRIMARY KEY REFERENCES usuarios(id) ON DELETE CASCADE, dados TEXT NOT NULL, atualizado INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS musicas (
+  usuario INTEGER PRIMARY KEY REFERENCES usuarios(id) ON DELETE CASCADE, dados TEXT NOT NULL, atualizado INTEGER NOT NULL);
 """
 _iniciado = set()
 _lock_ini = threading.Lock()
@@ -509,26 +511,47 @@ def caminho_faixa(db, uid, fid):
     return os.path.join(pasta_usuario(uid), f['arquivo']), f['mime']
 
 
-# ---------- progressões ----------
+# ---------- progressões e músicas (listas em JSON, uma linha por usuário) ----------
 MAX_PROGS = 2 * 1024 * 1024
 
 
+def _ler_json(db, tabela, uid):
+    r = db.execute(f'SELECT dados, atualizado FROM {tabela} WHERE usuario = ?', (uid,)).fetchone()
+    return (json.loads(r['dados']) if r else None), (r['atualizado'] if r else 0)
+
+
+def _gravar_json(db, tabela, uid, valor):
+    dados = json.dumps(valor, ensure_ascii=False)
+    if len(dados) > MAX_PROGS:
+        raise Erro(413, 'Dados demais para guardar.')
+    agora = int(time.time() * 1000)
+    db.execute(f'INSERT INTO {tabela} VALUES (?, ?, ?) ON CONFLICT(usuario) DO UPDATE SET dados = excluded.dados, atualizado = excluded.atualizado',
+               (uid, dados, agora))
+    db.commit()
+    return agora
+
+
 def ler_progressoes(db, uid):
-    r = db.execute('SELECT dados, atualizado FROM progressoes WHERE usuario = ?', (uid,)).fetchone()
-    return {'progressoes': json.loads(r['dados']) if r else None, 'atualizado': r['atualizado'] if r else 0}
+    v, t = _ler_json(db, 'progressoes', uid)
+    return {'progressoes': v, 'atualizado': t}
 
 
 def gravar_progressoes(db, uid, lista):
     if not isinstance(lista, list) or len(lista) > 500:
         raise Erro(400, 'Lista de progressões inválida.')
-    dados = json.dumps(lista, ensure_ascii=False)
-    if len(dados) > MAX_PROGS:
-        raise Erro(413, 'Progressões demais para guardar.')
-    agora = int(time.time() * 1000)
-    db.execute('INSERT INTO progressoes VALUES (?, ?, ?) ON CONFLICT(usuario) DO UPDATE SET dados = excluded.dados, atualizado = excluded.atualizado',
-               (uid, dados, agora))
-    db.commit()
-    return agora
+    return _gravar_json(db, 'progressoes', uid, lista)
+
+
+def ler_musicas(db, uid):
+    v, t = _ler_json(db, 'musicas', uid)
+    v = v or {}
+    return {'musicas': v.get('musicas'), 'links': v.get('links'), 'atualizado': t}
+
+
+def gravar_musicas(db, uid, musicas, links):
+    if not isinstance(musicas, list) or len(musicas) > 500 or not isinstance(links, list) or len(links) > 500:
+        raise Erro(400, 'Lista de músicas inválida.')
+    return _gravar_json(db, 'musicas', uid, {'musicas': musicas, 'links': links})
 
 
 # ---------- importar uma pasta (pen drive, HD) ----------

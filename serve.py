@@ -175,6 +175,11 @@ class H(http.server.SimpleHTTPRequestHandler):
             return self._json(200, B.ler_progressoes(db, u['id']))
         if rota == '/api/progressoes' and metodo == 'PUT':
             return self._json(200, {'atualizado': B.gravar_progressoes(db, u['id'], self._corpo_json().get('progressoes'))})
+        if rota == '/api/musicas' and metodo == 'GET':
+            return self._json(200, B.ler_musicas(db, u['id']))
+        if rota == '/api/musicas' and metodo == 'PUT':
+            d = self._corpo_json()
+            return self._json(200, {'atualizado': B.gravar_musicas(db, u['id'], d.get('musicas'), d.get('links'))})
         raise B.Erro(404, 'Não encontrado.')
 
     def _entrar(self, db, d):

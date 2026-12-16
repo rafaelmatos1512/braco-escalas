@@ -4,7 +4,7 @@ import { midiAt, playNote, strum, sequence, schedule, stopAll, soundOn, setSound
 import { STRINGS as TSTR, nearestString, centsToString, tuneStatus, startMic, stopMic, micOn } from './tuner.js';
 import { createPlayer, GROOVES, GROOVE_ORDER, GROOVE_OF } from './backing.js';
 import * as api from './api.js';
-import { parseSong, upDown, chordEvent, eventFrets, scoreSvg, midiOf } from './tab.js';
+import { parseSong, upDown, chordEvent, eventFrets, scoreSvg, midiOf, transposeEv, validTab } from './tab.js';
 import { SONGS, SEARCH_SITES } from './songs.js';
 import { REGIONS, shapeOf, generateVoicings, filterVoicings, cagedShapes, hasCaged, neckPositions, allPositions, findVoicing, powerChords, stringSetTriads } from './chords.js';
 
@@ -701,7 +701,7 @@ async function carregarConta() {
   $('contaBtn').hidden = !conta.login; // modo simples (sem login): o botão de conta nem aparece
   $('contaBtn').classList.toggle('on', !!conta.usuario);
   $('contaBtn').title = conta.usuario ? `Conta: ${conta.usuario.nome}` : 'Entrar na sua conta';
-  if (conta.usuario) puxarProgs();
+  if (conta.usuario) { puxarProgs(); puxarMusicas(); }
   state.rx.carregou = false; state.rx.faixas = []; state.rx.sel = null;
   if (state.tab === 'base') renderBase();
 }
@@ -1083,10 +1083,10 @@ function renderEscalas() {
 }
 
 /* ---------- TABLATURA E PARTITURA (Escalas, Arpejo, Progressões e Músicas) ---------- */
-state.sv = 'both'; state.sspeed = 1;
+state.sv = 'both'; state.sspeed = 1; state.sloop = false;
 let scorePlay = null; // o que está tocando: { host, stop }
 function stopScore() { if (scorePlay) scorePlay.stop(); }
-function playScore(host, ev, bpm, onStep) {
+function playScore(host, ev, bpm, onStep, from = 0) {
   stopScore(); stopProg(); if (state.b.playing && !state.b.mudo) stopBase();
   const spb = 60 / (bpm * state.sspeed), timers = [];
   const mark = i => {
@@ -1096,11 +1096,13 @@ function playScore(host, ev, bpm, onStep) {
     if (onStep) onStep(i);
   };
   let t = 0.08;
-  ev.forEach((e, i) => {
+  if (!(from < ev.length)) from = 0;
+  for (let i = from; i < ev.length; i++) {
+    const e = ev[i];
     if (e.n.length === 1) playNote(midiOf(e.n[0]), t); else if (e.n.length) strum(eventFrets(e), t);
     timers.push(setTimeout(() => mark(i), t * 1000));
     t += e.d * spb;
-  });
+  }
   const end = () => {
     timers.forEach(clearTimeout); scorePlay = null;
     host.querySelectorAll('.tabsvg g.on').forEach(g => g.classList.remove('on'));
@@ -1108,7 +1110,12 @@ function playScore(host, ev, bpm, onStep) {
     bindScorePlay(host);
     if (onStep) onStep(-1);
   };
-  timers.push(setTimeout(end, t * 1000 + 200));
+  // no fim: com Repetir ligado, volta ao começo (ou à nota marcada) depois de um tempo
+  timers.push(setTimeout(() => {
+    end();
+    const o = host._score;
+    if (state.sloop && o && o.ev.length && host.isConnected) playScore(host, o.ev, o.bpm, o.onStep, o.from || 0);
+  }, t * 1000 + (state.sloop ? spb * 1000 : 200)));
   scorePlay = { host, stop: () => { end(); stopAll(); } };
   const b = host.querySelector('.scPlay'); if (b) b.outerHTML = playBtnHtml(true);
   bindScorePlay(host);
@@ -1116,31 +1123,43 @@ function playScore(host, ev, bpm, onStep) {
 const playBtnHtml = on => `<button type="button" class="play scPlay${on ? ' stop' : ''}"><svg viewBox="0 0 24 24" aria-hidden="true">${on ? '<rect x="6" y="6" width="12" height="12" rx="1.5"/>' : '<path d="M7 4.5v15l12-7.5z"/>'}</svg><span>${on ? 'Parar' : 'Tocar'}</span></button>`;
 function bindScorePlay(host) {
   const b = host.querySelector('.scPlay'), o = host._score;
-  if (b && o) b.onclick = () => (scorePlay && scorePlay.host === host ? stopScore() : playScore(host, o.ev, o.bpm, o.onStep));
+  if (b && o) b.onclick = () => (scorePlay && scorePlay.host === host ? stopScore() : playScore(host, o.ev, o.bpm, o.onStep, o.from || 0));
 }
 // caixa com Tocar, o jeito de ver (partitura, tablatura ou as duas), a velocidade e o desenho
 function scoreBox(host, ev, o = {}) {
-  host._score = { ev, bpm: o.bpm || 90, onStep: o.onStep };
+  host._score = { ev, bpm: o.bpm || 90, onStep: o.onStep, from: o.from || 0 };
   const playing = scorePlay && scorePlay.host === host;
   const seg = (arr, cur, attr) => arr.map(([v, l]) => `<button type="button" data-${attr}="${v}" class="${String(v) === String(cur) ? 'on' : ''}">${l}</button>`).join('');
   host.innerHTML = `<div class="sctools">${playBtnHtml(playing)}` +
     `<div class="roots preg"><b>Ver:</b> ${seg([['both', 'Partitura e tablatura'], ['tab', 'Só tablatura'], ['staff', 'Só partitura']], state.sv, 'sv')}</div>` +
-    `<div class="roots preg"><b>Velocidade:</b> ${seg([[0.6, 'Devagar'], [1, 'Normal']], state.sspeed, 'ssp')}</div></div>` +
+    `<div class="roots preg"><b>Velocidade:</b> ${seg([[0.6, 'Devagar'], [1, 'Normal']], state.sspeed, 'ssp')}</div>` +
+    `<div class="roots preg"><b>Repetir:</b> ${seg([['0', 'Não'], ['1', 'Sem parar']], state.sloop ? '1' : '0', 'slp')}</div></div>` +
     (ev.length ? `<div class="scorewrap">${scoreSvg(ev, { staff: state.sv !== 'tab', tab: state.sv !== 'staff', beats: o.beats || 4, spell: o.spell && (pc => o.spell(pc) || (state.sharps ? SHARP : FLAT)[pc]), sharps: state.sharps })}</div>`
       : '<p class="hint">Ainda não há notas.</p>') +
     (state.sv !== 'staff' ? '<p class="hint">Tablatura: cada linha é uma corda (a de cima é a 1ª, a mais fina) e o número é a casa; 0 = corda solta.</p>' : '');
   bindScorePlay(host);
   host.querySelectorAll('[data-sv]').forEach(b => b.onclick = () => { state.sv = b.dataset.sv; keepScroll(render); });
   host.querySelectorAll('[data-ssp]').forEach(b => b.onclick = () => { state.sspeed = +b.dataset.ssp; stopScore(); keepScroll(render); });
+  host.querySelectorAll('[data-slp]').forEach(b => b.onclick = () => { state.sloop = b.dataset.slp === '1'; keepScroll(render); });
+  // tocar numa nota do desenho (aba Músicas): ouvir, marcar, editar
+  const svg = host.querySelector('.tabsvg');
+  if (svg && o.onPick) {
+    svg.classList.add('pick');
+    if (o.sel >= 0) svg.querySelector(`g[data-i="${o.sel}"]`)?.classList.add('sel');
+    svg.onclick = e => { const g = e.target.closest && e.target.closest('g[data-i]'); if (g) o.onPick(+g.dataset.i); };
+  }
 }
 
 /* ---------- ABA MÚSICAS ---------- */
-const TABS_KEY = 'braco-tabs', LINKS_KEY = 'braco-links';
+const TABS_KEY = 'braco-tabs', LINKS_KEY = 'braco-links', DRAFT_KEY = 'braco-tab-draft';
 const loadJson = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return Array.isArray(v) ? v : d; } catch { return d; } };
 const saveJson = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
-let myTabs = loadJson(TABS_KEY, []), myLinks = loadJson(LINKS_KEY, []);
-state.m = { sel: { src: 'ready', id: SONGS[0].id }, ed: null, cur: -1, q: '', msg: '' };
+const validLink = l => !!l && typeof l.name === 'string' && typeof l.url === 'string' && /^https?:\/\//i.test(l.url);
+let myTabs = loadJson(TABS_KEY, []).filter(validTab), myLinks = loadJson(LINKS_KEY, []).filter(validLink);
+const loadDraft = () => { try { const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); return d && validTab({ ...d, id: d.id || 'x' }) && d.ev.length ? d : null; } catch { return null; } };
+state.m = { sel: { src: 'ready', id: SONGS[0].id }, ed: null, q: '', msg: '', tr: 0, from: -1, draft: loadDraft() };
 const songMemo = {};
+const cloneEv = ev => ev.map(e => ({ n: e.n.map(p => [...p]), d: e.d }));
 function currentSong() {
   const m = state.m;
   if (m.ed) return m.ed;
@@ -1148,71 +1167,225 @@ function currentSong() {
   const s = SONGS.find(x => x.id === m.sel.id) || SONGS[0];
   return songMemo[s.id] || (songMemo[s.id] = { ...s, ev: parseSong(s.notes), ready: true });
 }
-const DURS = [[0.5, '♪ Colcheia (½)'], [1, '♩ Semínima (1)'], [2, 'Mínima (2)'], [4, 'Semibreve (4)']];
+// o que aparece e toca: a música no tom escolhido (fora do editor, mudar o tom não mexe na música guardada)
+const shownEv = song => (state.m.ed || !state.m.tr ? song.ev : transposeEv(song.ev, state.m.tr) || song.ev);
+const DURS = [[0.25, 'Semicolcheia (¼)'], [0.5, '♪ Colcheia (½)'], [1, '♩ Semínima (1)'], [2, 'Mínima (2)'], [4, 'Semibreve (4)']];
+const DOTTED = [0.375, 0.75, 1.5, 3, 6];
+const edDur = ed => ed.dur * (ed.dot ? 1.5 : 1);
+
+// guardar no navegador e, com o servidor do app ligado, também lá (não some se o navegador apagar os dados)
+let tabSync = null;
+function saveTabs() {
+  const ok = saveJson(TABS_KEY, myTabs) & saveJson(LINKS_KEY, myLinks);
+  if (conta.usuario) { clearTimeout(tabSync); tabSync = setTimeout(() => api.gravarMusicas(myTabs, myLinks).catch(() => {}), 600); }
+  return !!ok;
+}
+async function puxarMusicas() {
+  try {
+    const d = await api.lerMusicas();
+    const srv = Array.isArray(d.musicas) ? d.musicas.filter(validTab) : [], srvL = Array.isArray(d.links) ? d.links.filter(validLink) : [];
+    const ids = new Set(srv.map(t => t.id)), urls = new Set(srvL.map(l => l.url));
+    const extra = myTabs.filter(t => !ids.has(t.id)), extraL = myLinks.filter(l => !urls.has(l.url));
+    myTabs = [...srv, ...extra]; myLinks = [...srvL, ...extraL];
+    saveJson(TABS_KEY, myTabs); saveJson(LINKS_KEY, myLinks);
+    if (d.musicas == null || extra.length || extraL.length) await api.gravarMusicas(myTabs, myLinks);
+    if (state.tab === 'musicas' && !state.m.ed) keepScroll(renderMusicas);
+  } catch {}
+}
+
+// editor: cada mudança guarda o estado anterior (Desfazer) e um rascunho (se o navegador fechar, nada se perde)
+const edSnap = ed => JSON.stringify([ed.name || '', ed.bpm, ed.beats, ed.ev]);
+const edDirty = () => { const ed = state.m.ed; return !!ed && ed.ev.length > 0 && edSnap(ed) !== ed.orig; };
+function saveDraft() {
+  const ed = state.m.ed;
+  try {
+    if (edDirty()) localStorage.setItem(DRAFT_KEY, JSON.stringify({ id: ed.id, name: ed.name, bpm: ed.bpm, beats: ed.beats, ev: ed.ev }));
+    else localStorage.removeItem(DRAFT_KEY);
+  } catch {}
+}
+const dropDraft = () => { try { localStorage.removeItem(DRAFT_KEY); } catch {} state.m.draft = null; };
+function startEdit(base, dirty = false) {
+  const m = state.m;
+  stopScore();
+  m.ed = { id: base.id || null, name: base.name || '', bpm: base.bpm || 90, beats: base.beats || 4, ev: cloneEv(base.ev || []), dur: 1, dot: false, chord: false, sel: -1, hist: [] };
+  m.ed.orig = dirty ? '' : edSnap(m.ed);
+  m.msg = ''; m.draft = null; m.delArm = null; m.from = -1;
+  renderMusicas(); jumpTo('mHead');
+}
+function edChange(fn) {
+  const ed = state.m.ed;
+  ed.hist.push(cloneEv(ed.ev)); if (ed.hist.length > 300) ed.hist.shift();
+  fn(ed);
+  if (ed.sel >= ed.ev.length) ed.sel = -1;
+  state.m.msg = ''; state.m.clearArm = false;
+  keepScroll(renderMusicas);
+}
+function exitEdit(then) {
+  stopScore(); dropDraft();
+  state.m.ed = null; state.m.clearArm = false;
+  if (then) then(); else { renderMusicas(); jumpTo('mHead'); }
+}
+function saveEdit() {
+  const m = state.m, ed = m.ed;
+  if (!ed.ev.length) { m.msg = 'Ponha pelo menos uma nota antes de guardar.'; renderMusicas(); return false; }
+  const t = { id: ed.id || 't' + Date.now().toString(36), name: (ed.name || '').trim() || 'Minha música', bpm: ed.bpm, beats: ed.beats, ev: ed.ev };
+  myTabs = myTabs.some(x => x.id === t.id) ? myTabs.map(x => (x.id === t.id ? t : x)) : [...myTabs, t];
+  m.msg = saveTabs() ? `Guardada em As minhas: ${t.name}.` : 'Não deu para guardar neste navegador.';
+  stopScore(); dropDraft();
+  m.ed = null; m.sel = { src: 'mine', id: t.id }; m.tr = 0; m.from = -1;
+  renderMusicas();
+  return true;
+}
+// Voltar: sem mudanças sai direto; com mudanças pergunta antes (guardar, perder ou continuar)
+let leaveThen = null;
+const leaveDlg = $('mLeaveDlg');
+const closeLeave = () => { if (leaveDlg.close) leaveDlg.close(); else leaveDlg.removeAttribute('open'); };
+function askLeave(then) {
+  if (!edDirty()) return exitEdit(then);
+  leaveThen = then || null;
+  if (leaveDlg.showModal) leaveDlg.showModal(); else leaveDlg.setAttribute('open', '');
+}
+$('mLvStay').onclick = closeLeave;
+$('mLvDrop').onclick = () => { closeLeave(); exitEdit(leaveThen); };
+$('mLvSave').onclick = () => { closeLeave(); if (saveEdit() && leaveThen) leaveThen(); };
+
 function renderMusicas() {
-  const m = state.m, song = currentSong(), ed = m.ed;
-  // cabeçalho: nome, de quem é, e o que dá para fazer com ela
+  const m = state.m, song = currentSong(), ed = m.ed, ev = shownEv(song);
+  const seg = (arr, cur, attr) => arr.map(([v, l]) => `<button type="button" data-${attr}="${v}" class="${String(v) === String(cur) ? 'on' : ''}">${l}</button>`).join('');
+  // cabeçalho: nome, o que dá para fazer com ela e o tom
+  const tr = ed ? 0 : m.tr;
   $('mHead').innerHTML = (ed
-    ? `<h2>${ed.id ? 'Mudando' : 'Escrevendo'}: <input id="mName" value="${esc(ed.name)}" maxlength="60" placeholder="Nome da música" aria-label="Nome da música"></h2>`
+    ? `<p class="mbtns"><button type="button" class="back" id="mBack">← Voltar</button></p>` +
+      `<h2>${ed.id ? 'Mudando' : 'Escrevendo'}: <input id="mName" value="${esc(ed.name)}" maxlength="60" placeholder="Nome da música" aria-label="Nome da música"></h2>`
     : `<h2>${esc(song.name)}</h2><p class="hint">${song.ready ? esc(song.by) + ' · melodia de domínio público' : 'Escrita por você'}</p>`) +
     (m.msg ? `<p class="emsg">${esc(m.msg)}</p>` : '') +
+    (!ed && m.draft ? `<div class="mdraft"><p>📝 Ficou uma música sem guardar: <b>${esc(m.draft.name || 'sem nome')}</b> (${m.draft.ev.length} notas).</p>` +
+      `<p class="mbtns"><button type="button" class="play" id="mDraftGo">Continuar escrevendo</button> <button type="button" class="link danger" id="mDraftDrop">${m.dropArm ? 'Toque de novo para jogar fora' : 'Jogar fora'}</button></p></div>` : '') +
     (ed ? '' : '<p class="mbtns">' + (song.ready ? '<button type="button" class="link" id="mCopy">Mudar esta música (faz uma cópia sua)</button>'
       : '<button type="button" class="link" id="mEditB">Mudar</button> <button type="button" class="link danger" id="mDel">Excluir</button>') +
-      ' <button type="button" class="play" id="mNew">+ Escrever uma música</button></p>');
-  if ($('mName')) $('mName').oninput = e => { ed.name = e.target.value; };
-  if ($('mCopy')) $('mCopy').onclick = () => { stopScore(); m.ed = { id: null, name: song.name + ' (minha)', bpm: song.bpm, beats: song.beats, ev: song.ev.map(e => ({ n: e.n.map(p => [...p]), d: e.d })), dur: 1, chord: false }; m.msg = ''; renderMusicas(); };
-  if ($('mEditB')) $('mEditB').onclick = () => { stopScore(); m.ed = { ...song, ev: song.ev.map(e => ({ n: e.n.map(p => [...p]), d: e.d })), dur: 1, chord: false }; m.msg = ''; renderMusicas(); };
+      ' <button type="button" class="link" id="mPrint">🖨 Imprimir</button> <button type="button" class="play" id="mNew">+ Escrever uma música</button></p>') +
+    `<div class="roots preg"><b>Mudar o tom:</b> <button type="button" data-tr="-12">▼ Oitava</button><button type="button" data-tr="-1">▼ ½ tom</button>` +
+    (ed ? '' : `<button type="button" data-tr="0" class="${tr ? '' : 'on'}">${tr ? 'Voltar ao original' : 'Original'}</button>`) +
+    `<button type="button" data-tr="1">▲ ½ tom</button><button type="button" data-tr="12">▲ Oitava</button>` +
+    (tr ? ` <span class="hint">${tr > 0 ? '+' : ''}${tr} meio${Math.abs(tr) > 1 ? 's' : ''}-tom</span>` : '') + '</div>';
+  if ($('mName')) $('mName').oninput = e => { ed.name = e.target.value; saveDraft(); };
+  if ($('mBack')) $('mBack').onclick = () => askLeave();
+  if ($('mDraftGo')) $('mDraftGo').onclick = () => startEdit(m.draft, true);
+  if ($('mDraftDrop')) $('mDraftDrop').onclick = () => { if (!m.dropArm) { m.dropArm = true; keepScroll(renderMusicas); return; } m.dropArm = false; dropDraft(); keepScroll(renderMusicas); };
+  if ($('mCopy')) $('mCopy').onclick = () => startEdit({ name: song.name + ' (minha)', bpm: song.bpm, beats: song.beats, ev }, true);
+  if ($('mEditB')) $('mEditB').onclick = () => startEdit({ ...song, ev }, !!tr);
   if ($('mDel')) $('mDel').onclick = () => {
     if (m.delArm !== song.id) { m.delArm = song.id; m.msg = 'Toque em Excluir de novo para apagar de vez.'; renderMusicas(); return; }
-    myTabs = myTabs.filter(x => x.id !== song.id); saveJson(TABS_KEY, myTabs); m.sel = { src: 'ready', id: SONGS[0].id }; m.delArm = null; m.msg = 'Música excluída.'; renderMusicas();
+    myTabs = myTabs.filter(x => x.id !== song.id); saveTabs(); m.sel = { src: 'ready', id: SONGS[0].id }; m.delArm = null; m.tr = 0; m.from = -1; m.msg = 'Música excluída.'; renderMusicas();
   };
-  if ($('mNew')) $('mNew').onclick = () => { stopScore(); m.ed = { id: null, name: '', bpm: 90, beats: 4, ev: [], dur: 1, chord: false }; m.msg = ''; renderMusicas(); };
+  if ($('mNew')) $('mNew').onclick = () => startEdit({});
+  if ($('mPrint')) $('mPrint').onclick = () => printSong(song, ev);
+  $('mHead').querySelectorAll('[data-tr]').forEach(b => b.onclick = () => {
+    const k = +b.dataset.tr;
+    if (ed) {
+      const t = transposeEv(ed.ev, k);
+      if (!t) { m.msg = 'Não dá: alguma nota ia sair do violão.'; keepScroll(renderMusicas); return; }
+      edChange(ed => { ed.ev = t; }); return;
+    }
+    const nt = k === 0 ? 0 : m.tr + k;
+    if (nt && !transposeEv(song.ev, nt)) { m.msg = 'Não dá: alguma nota ia sair do violão.'; keepScroll(renderMusicas); return; }
+    stopScore(); m.tr = nt; m.msg = ''; keepScroll(renderMusicas);
+  });
+
   // braço: no editor, toque numa casa para pôr a nota; tocando, acende a nota da vez
   const paintBoard = i => {
-    const e = i >= 0 ? song.ev[i] : ed ? song.ev[song.ev.length - 1] : song.ev[0];
+    const at = i >= 0 ? i : ed ? (ed.sel >= 0 ? ed.sel : ev.length - 1) : m.from >= 0 ? m.from : 0;
+    const e = ev[at];
     drawBoard($('mBoard'), 24, { inScale: new Set(), names: null, rootPc: -1, all: !!ed, mark: new Set(e ? e.n.map(([s, f]) => s + ',' + f) : []),
       onPick: ed ? sf => addTabNote(sf.split(',').map(Number)) : null });
   };
   paintBoard(-1);
-  $('mLegend').innerHTML = ed ? '<b>Toque nas casas do braço</b> para pôr as notas, uma depois da outra. A verde é a última que você pôs.'
-    : 'Em verde: a nota que está tocando. Toque em <b>Tocar</b> embaixo.';
+  $('mLegend').innerHTML = ed
+    ? (ed.sel >= 0 ? `<b>Nota ${ed.sel + 1} marcada</b> (em verde). As casas que você tocar entram logo depois dela.`
+      : '<b>Toque nas casas do braço</b> para pôr as notas, uma depois da outra. A verde é a última que você pôs.')
+    : m.from >= 0 ? `Nota ${m.from + 1} marcada: o <b>Tocar</b> começa nela. <button type="button" class="link" id="mFromClr">Tocar do começo</button>`
+      : 'Em verde: a nota que está tocando. Toque numa nota da tablatura para ouvir só ela.';
+  if ($('mFromClr')) $('mFromClr').onclick = () => { m.from = -1; stopScore(); keepScroll(renderMusicas); };
+
   // ferramentas do editor, logo abaixo do braço
   $('mEdit').hidden = !ed;
   if (ed) {
-    const seg = (arr, cur, attr) => arr.map(([v, l]) => `<button type="button" data-${attr}="${v}" class="${String(v) === String(cur) ? 'on' : ''}">${l}</button>`).join('');
+    const sel = ed.sel >= 0 ? ed.ev[ed.sel] : null;
+    const sd = sel ? sel.d : edDur(ed), dot = DOTTED.includes(sd), base = dot ? sd / 1.5 : sd;
     $('mEdit').innerHTML =
-      `<div class="roots preg"><b>Duração da próxima nota:</b> ${seg(DURS, ed.dur, 'du')}</div>` +
+      (sel ? `<div class="msel"><b>Nota ${ed.sel + 1} marcada:</b> <button type="button" id="mSelDel" class="danger">Apagar esta</button><button type="button" id="mSelOff">Desmarcar</button>` +
+        '<span class="hint">A duração escolhida abaixo muda esta nota.</span></div>' : '') +
+      `<div class="roots preg"><b>${sel ? 'Duração desta nota' : 'Duração da próxima nota'}:</b> ${seg(DURS, base, 'du')}</div>` +
+      `<div class="roots preg"><b>Com ponto (mais a metade):</b> ${seg([['0', 'Não'], ['1', 'Sim']], dot ? '1' : '0', 'dot')}</div>` +
       `<div class="roots preg"><b>Notas juntas (acorde):</b> ${seg([['0', 'Não'], ['1', 'Sim']], ed.chord ? '1' : '0', 'ch')}</div>` +
-      `<div class="roots preg"><button type="button" id="mRest">Pôr uma pausa</button><button type="button" id="mUndo">Desfazer</button><button type="button" id="mClear" class="danger">Apagar tudo</button></div>` +
+      `<div class="roots preg"><button type="button" id="mRest">Pôr uma pausa</button><button type="button" id="mUndo"${ed.hist.length ? '' : ' disabled'}>↶ Desfazer</button>` +
+      `<button type="button" id="mClear" class="danger">${m.clearArm ? 'Toque de novo: apagar tudo' : 'Apagar tudo'}</button></div>` +
       `<div class="roots preg"><b>Andamento:</b> ${seg([[60, 'Lento'], [80, 'Médio'], [100, 'Animado'], [120, 'Rápido']], ed.bpm, 'bp')}</div>` +
-      `<div class="roots preg"><b>Compasso:</b> ${seg([[4, '4 tempos'], [3, '3 tempos (valsa)']], ed.beats, 'bt')}</div>` +
-      `<p><button type="button" class="play" id="mSave">Guardar</button> <button type="button" class="link" id="mCancel">Sair sem guardar</button></p>` +
-      '<p class="hint">"Notas juntas: Sim" põe as notas na mesma coluna, para formar um acorde. A duração vale para a próxima nota que você puser.</p>';
-    $('mEdit').querySelectorAll('[data-du]').forEach(b => b.onclick = () => { ed.dur = +b.dataset.du; keepScroll(renderMusicas); });
-    $('mEdit').querySelectorAll('[data-ch]').forEach(b => b.onclick = () => { ed.chord = b.dataset.ch === '1'; keepScroll(renderMusicas); });
-    $('mEdit').querySelectorAll('[data-bp]').forEach(b => b.onclick = () => { ed.bpm = +b.dataset.bp; keepScroll(renderMusicas); });
-    $('mEdit').querySelectorAll('[data-bt]').forEach(b => b.onclick = () => { ed.beats = +b.dataset.bt; keepScroll(renderMusicas); });
-    $('mRest').onclick = () => { ed.ev.push({ n: [], d: ed.dur }); keepScroll(renderMusicas); };
-    $('mUndo').onclick = () => { const last = ed.ev[ed.ev.length - 1]; if (last && last.n.length > 1) last.n.pop(); else ed.ev.pop(); keepScroll(renderMusicas); };
-    $('mClear').onclick = () => { if (!ed.ev.length) return; if (!m.clearArm) { m.clearArm = true; m.msg = 'Toque em Apagar tudo de novo para apagar todas as notas.'; keepScroll(renderMusicas); return; } ed.ev = []; m.clearArm = false; m.msg = ''; keepScroll(renderMusicas); };
-    $('mSave').onclick = () => {
-      if (!ed.ev.length) { m.msg = 'Ponha pelo menos uma nota antes de guardar.'; renderMusicas(); return; }
-      const t = { id: ed.id || 't' + Date.now().toString(36), name: (ed.name || '').trim() || 'Minha música', bpm: ed.bpm, beats: ed.beats, ev: ed.ev };
-      myTabs = [...myTabs.filter(x => x.id !== t.id), t]; 
-      m.msg = saveJson(TABS_KEY, myTabs) ? `Guardada em As minhas: ${t.name}.` : 'Não deu para guardar neste navegador.';
-      m.ed = null; m.sel = { src: 'mine', id: t.id }; renderMusicas();
+      `<div class="roots preg"><b>Compasso:</b> ${seg([[4, '4 tempos'], [3, '3 tempos (valsa)'], [2, '2 tempos (marcha)']], ed.beats, 'bt')}</div>` +
+      `<p class="mbtns"><button type="button" class="play" id="mSave">Guardar</button> <button type="button" class="back" id="mBack2">← Voltar</button></p>` +
+      '<p class="hint">Toque numa nota da tablatura para marcar: dá para apagar, mudar a duração ou pôr notas no meio. "Notas juntas: Sim" põe as notas na mesma coluna, formando um acorde. O que você escreve fica guardado como rascunho até tocar em Guardar.</p>';
+    const E = $('mEdit');
+    const setDur = (dur, dotted) => {
+      if (sel) edChange(ed => { ed.ev[ed.sel].d = dur * (dotted ? 1.5 : 1); });
+      else { ed.dur = dur; ed.dot = dotted; keepScroll(renderMusicas); }
     };
-    $('mCancel').onclick = () => { stopScore(); m.ed = null; m.msg = ''; m.clearArm = false; renderMusicas(); };
+    E.querySelectorAll('[data-du]').forEach(b => b.onclick = () => setDur(+b.dataset.du, dot));
+    E.querySelectorAll('[data-dot]').forEach(b => b.onclick = () => setDur(base, b.dataset.dot === '1'));
+    E.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => { ed.chord = b.dataset.ch === '1'; keepScroll(renderMusicas); });
+    E.querySelectorAll('[data-bp]').forEach(b => b.onclick = () => { ed.bpm = +b.dataset.bp; saveDraft(); keepScroll(renderMusicas); });
+    E.querySelectorAll('[data-bt]').forEach(b => b.onclick = () => { ed.beats = +b.dataset.bt; saveDraft(); keepScroll(renderMusicas); });
+    if (sel) {
+      $('mSelDel').onclick = () => edChange(ed => { ed.ev.splice(ed.sel, 1); ed.sel = Math.min(ed.sel, ed.ev.length - 1); });
+      $('mSelOff').onclick = () => { ed.sel = -1; keepScroll(renderMusicas); };
+    }
+    $('mRest').onclick = () => edChange(ed => { const at = ed.sel >= 0 ? ed.sel + 1 : ed.ev.length; ed.ev.splice(at, 0, { n: [], d: edDur(ed) }); if (ed.sel >= 0) ed.sel = at; });
+    $('mUndo').onclick = () => { if (!ed.hist.length) return; ed.ev = ed.hist.pop(); if (ed.sel >= ed.ev.length) ed.sel = -1; m.msg = ''; keepScroll(renderMusicas); };
+    $('mClear').onclick = () => { if (!ed.ev.length) return; if (!m.clearArm) { m.clearArm = true; keepScroll(renderMusicas); return; } edChange(ed => { ed.ev = []; ed.sel = -1; }); };
+    $('mSave').onclick = saveEdit;
+    $('mBack2').onclick = () => askLeave();
+    saveDraft();
   }
-  scoreBox($('mScore'), song.ev, { bpm: song.bpm, beats: song.beats, onStep: i => paintBoard(i) });
+
+  const from = ed ? Math.max(0, ed.sel) : Math.max(0, m.from);
+  scoreBox($('mScore'), ev, { bpm: ed ? ed.bpm : song.bpm, beats: song.beats, from, sel: ed ? ed.sel : m.from, onStep: i => paintBoard(i),
+    onPick: i => {
+      const e = ev[i]; if (!e) return;
+      if (e.n.length === 1) playNote(midiOf(e.n[0])); else if (e.n.length) strum(eventFrets(e));
+      if (ed) { stopScore(); ed.sel = ed.sel === i ? -1 : i; keepScroll(renderMusicas); return; }
+      m.from = m.from === i ? -1 : i; stopScore(); keepScroll(renderMusicas);
+    } });
+
   // listas
   const card = (src, id, name, sub) => `<button type="button" class="pcard${!ed && m.sel.src === src && m.sel.id === id ? ' active' : ''}" data-src="${src}" data-id="${esc(id)}"><b>🎵 ${esc(name)}</b><span>${esc(sub)}</span></button>`;
   $('mList').innerHTML = SONGS.map(s => card('ready', s.id, s.name, s.by)).join('');
   $('mMine').innerHTML = myTabs.length ? myTabs.map(t => card('mine', t.id, t.name, `${t.ev.length} notas`)).join('')
     : '<p class="hint">Ainda nenhuma. Toque em <b>+ Escrever uma música</b> ou em <b>Mudar esta música</b> numa das prontas.</p>';
   document.querySelectorAll('#mList .pcard, #mMine .pcard').forEach(b => b.onclick = () => {
-    stopScore(); m.ed = null; m.msg = ''; m.delArm = null; m.sel = { src: b.dataset.src, id: b.dataset.id }; renderMusicas(); jumpTo('mHead');
+    const go = () => { stopScore(); m.msg = ''; m.delArm = null; m.tr = 0; m.from = -1; m.sel = { src: b.dataset.src, id: b.dataset.id }; renderMusicas(); jumpTo('mHead'); };
+    if (m.ed) askLeave(go); else go();
   });
+  // cópia num arquivo: para guardar num pen drive ou passar para outro computador
+  $('mBackup').innerHTML = '<button type="button" class="link" id="mExport">💾 Guardar cópia no computador</button> <button type="button" class="link" id="mImport">📂 Abrir uma cópia</button>' +
+    '<input type="file" id="mFile" accept=".json,application/json" hidden>';
+  $('mExport').onclick = () => {
+    const blob = new Blob([JSON.stringify({ tipo: 'braco-musicas', versao: 1, musicas: myTabs, links: myLinks }, null, 1)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'minhas-musicas.json';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  };
+  $('mImport').onclick = () => $('mFile').click();
+  $('mFile').onchange = async e => {
+    const f = e.target.files && e.target.files[0]; if (!f) return;
+    let d; try { d = JSON.parse(await f.text()); } catch { d = null; }
+    const tabs = (Array.isArray(d) ? d : d && d.musicas) || [], links = (d && d.links) || [];
+    const ok = Array.isArray(tabs) ? tabs.filter(validTab) : [], okL = Array.isArray(links) ? links.filter(validLink) : [];
+    const ids = new Set(myTabs.map(t => t.id)), urls = new Set(myLinks.map(l => l.url));
+    const novas = ok.filter(t => !ids.has(t.id)), novosL = okL.filter(l => !urls.has(l.url));
+    myTabs = [...myTabs, ...novas]; myLinks = [...myLinks, ...novosL];
+    if (novas.length || novosL.length) saveTabs();
+    m.msg = !d ? 'Esse arquivo não é uma cópia do app.' : `Cópia aberta: ${novas.length} música${novas.length === 1 ? '' : 's'} e ${novosL.length} link${novosL.length === 1 ? '' : 's'} novos.`;
+    renderMusicas(); jumpTo('mHead');
+  };
+
   // procurar na internet: as páginas abrem fora do app; o link pode ficar guardado aqui
   $('mNet').innerHTML = '<h3 class="first">Procurar na internet</h3>' +
     `<div class="mnet"><input id="mQ" type="search" placeholder="Nome da música ou do artista" value="${esc(m.q)}" enterkeyhint="search"></div>` +
@@ -1226,21 +1399,36 @@ function renderMusicas() {
     const q = (m.q || '').trim() || song.name || '';
     window.open(SEARCH_SITES[+b.dataset.site].url(q), '_blank', 'noopener');
   });
-  $('mNet').querySelectorAll('[data-ldel]').forEach(b => b.onclick = () => { myLinks.splice(+b.dataset.ldel, 1); saveJson(LINKS_KEY, myLinks); keepScroll(renderMusicas); });
+  $('mNet').querySelectorAll('[data-ldel]').forEach(b => b.onclick = () => { myLinks.splice(+b.dataset.ldel, 1); saveTabs(); keepScroll(renderMusicas); });
   $('mLAdd').onclick = () => {
     let url = $('mLU').value.trim(); const name = $('mLN').value.trim() || url;
     if (!url) return;
     if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
-    myLinks.push({ name, url }); saveJson(LINKS_KEY, myLinks); keepScroll(renderMusicas);
+    myLinks.push({ name, url }); saveTabs(); keepScroll(renderMusicas);
   };
 }
 function addTabNote(p) {
   const ed = state.m.ed; if (!ed) return;
-  const last = ed.ev[ed.ev.length - 1];
-  if (ed.chord && last && last.n.length && !last.n.some(q => q[0] === p[0])) last.n.push(p);
-  else ed.ev.push({ n: [p], d: ed.dur });
-  state.m.msg = ''; state.m.clearArm = false;
-  keepScroll(renderMusicas);
+  const at = ed.sel >= 0 ? ed.sel : ed.ev.length - 1, cur = ed.ev[at];
+  edChange(ed => {
+    if (ed.chord && cur && cur.n.length && !cur.n.some(q => q[0] === p[0])) cur.n.push(p);
+    else { ed.ev.splice(at + 1, 0, { n: [p], d: edDur(ed) }); if (ed.sel >= 0) ed.sel = at + 1; }
+  });
+}
+// imprimir: abre a partitura e a tablatura numa página limpa, em preto e branco
+function printSong(song, ev) {
+  const w = window.open('', '_blank');
+  if (!w) { state.m.msg = 'O navegador não deixou abrir a página de imprimir.'; keepScroll(renderMusicas); return; }
+  const css = 'body{font-family:system-ui,sans-serif;margin:24px;color:#000}h1{font-size:22px;margin:0 0 2px}p{margin:0 0 14px;color:#444}' +
+    'svg{width:100%;height:auto}.sl,.bl{stroke:#555;stroke-width:1}.bl.end{stroke-width:3}.clef{font-size:46px}.oct{font-size:10px}' +
+    '.tabl{font-size:14px;font-weight:700;text-anchor:middle;fill:#555}.tbg{fill:#fff}.tn{font-size:14px;font-weight:700;text-anchor:middle}' +
+    '.tr{font-size:18px;text-anchor:middle}.nh{fill:#000;stroke:#000}.nh.hol{fill:none;stroke-width:1.6}.stem,.flag{stroke:#000;stroke-width:1.4;fill:none}' +
+    '.acc{font-size:16px;text-anchor:middle}.rest{font-size:22px;text-anchor:middle}.hit{fill:none}';
+  w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(song.name)}</title><style>${css}</style></head><body>` +
+    `<h1>${esc(song.name)}</h1><p>${song.ready ? esc(song.by) : 'Braço e Escalas'}${state.m.tr ? ` · tom mudado (${state.m.tr > 0 ? '+' : ''}${state.m.tr} meios-tons)` : ''}</p>` +
+    scoreSvg(ev, { beats: song.beats || 4, sharps: state.sharps, width: 1000 }) + '</body></html>');
+  w.document.close();
+  setTimeout(() => { try { w.focus(); w.print(); } catch {} }, 400);
 }
 
 /* ---------- ABA ARPEJO ---------- */
