@@ -4,6 +4,8 @@ import { midiAt, playNote, strum, sequence, schedule, stopAll, soundOn, setSound
 import { STRINGS as TSTR, nearestString, centsToString, tuneStatus, startMic, stopMic, micOn } from './tuner.js';
 import { createPlayer, GROOVES, GROOVE_ORDER, GROOVE_OF } from './backing.js';
 import * as api from './api.js';
+import { parseSong, upDown, chordEvent, eventFrets, scoreSvg, midiOf } from './tab.js';
+import { SONGS, SEARCH_SITES } from './songs.js';
 import { REGIONS, shapeOf, generateVoicings, filterVoicings, cagedShapes, hasCaged, neckPositions, allPositions, findVoicing, powerChords, stringSetTriads } from './chords.js';
 
 const $ = id => document.getElementById(id);
@@ -62,8 +64,9 @@ function drawRow(host, from, to, o) {
         if (o.exact[s] !== f) continue;
         on = true; fill = nt === o.rootPc ? '#f59e0b' : '#4ade80';
       } else {
-        on = o.inScale.has(nt);
-        hi = o.hl ? o.hl.includes(nt) : false;
+        const mk = o.mark && o.mark.has(s + ',' + f); // nota marcada (a que está tocando na tablatura)
+        on = o.inScale.has(nt) || mk;
+        hi = o.hl ? o.hl.includes(nt) : mk;
         if (!on && !hi && !o.all) continue;
         const isRoot = nt === o.rootPc && (!o.hl || hi);
         fill = isRoot ? '#f59e0b' : hi ? '#4ade80' : on ? '#38bdf8' : 'var(--off)';
@@ -86,6 +89,7 @@ function drawBoard(host, _frets, o) {
     if (!m) return;
     playNote(+m);
     if (o.onReveal) o.onReveal(e.target.getAttribute('data-sf'));
+    if (o.onPick) o.onPick(e.target.getAttribute('data-sf')); // editor de tablatura: tocar numa casa põe a nota
   };
   drawRow(host, 1, 24, o);
 }
@@ -369,6 +373,9 @@ function renderProgressoes() {
   if (!ed && chords.length) html += '<p>' + playBtn('pBase', 'Tocar como base') + ' <span class="hint">Abre a tela Base com esta progressão, no mesmo tom e com as formas que você escolheu.</span></p>';
   const pbb = $('pBoardBox'); $('pEditor').after(pbb); // tira o braço de dentro antes de redesenhar
   $('pDetail').innerHTML = html;
+  // tablatura e partitura da progressão: um acorde por compasso, nas formas escolhidas
+  $('pScoreBox').hidden = !chords.length || !!ed;
+  if (chords.length && !ed) scoreBox($('pScore'), chords.filter(x => x.v).map(x => chordEvent(x.v.frets, 4)), { bpm: 90 });
   if ($('pBoardSlot')) $('pBoardSlot').replaceWith(pbb);
   if ($('pBase')) $('pBase').onclick = () => {
     stopProg(); const b = state.b, mine = cur.mine && p.src === 'mine';
@@ -1048,6 +1055,14 @@ function renderEscalas() {
       (i === 0 ? 'É a tônica, a "nota de casa" onde a escala começa e termina.' : 'Aparece em verde no braço, em todas as posições onde ela existe.') + '</p>';
   } else $('selInfo').hidden = true;
   renderScaleChords(hf, sp);
+  // tablatura e partitura da escala: uma oitava subindo e descendo, na parte do braço escolhida
+  {
+    const rg = state.ereg && state.ereg !== 'all' ? state.ereg.split('-').map(Number) : [0, 24];
+    const pos = [...oneOctave(state.root, notes, rg[0], rg[1], 2)].map(k => k.split(',').map(Number));
+    const lo = Math.min(...pos.map(midiOf)), one = pos.filter(p => midiOf(p) <= lo + 12);
+    $('eScoreBox').hidden = !one.length;
+    if (one.length) scoreBox($('eScore'), upDown(one), { bpm: 80, spell: pc => names.get(pc) });
+  }
 
   $('scaleCards').innerHTML = Object.keys(SCALES).map(name => {
     const ns = spelledScale(state.root, name, state.sharps), lb = scaleDegreeLabels(state.root, name, state.sharps);
@@ -1065,6 +1080,167 @@ function renderEscalas() {
     if (!same) playNote(48 + state.root + ((state.sel.notes[0] - state.root + 12) % 12));
     render();
   });
+}
+
+/* ---------- TABLATURA E PARTITURA (Escalas, Arpejo, Progressões e Músicas) ---------- */
+state.sv = 'both'; state.sspeed = 1;
+let scorePlay = null; // o que está tocando: { host, stop }
+function stopScore() { if (scorePlay) scorePlay.stop(); }
+function playScore(host, ev, bpm, onStep) {
+  stopScore(); stopProg(); if (state.b.playing && !state.b.mudo) stopBase();
+  const spb = 60 / (bpm * state.sspeed), timers = [];
+  const mark = i => {
+    host.querySelectorAll('.tabsvg g.on').forEach(g => g.classList.remove('on'));
+    const g = host.querySelector(`.tabsvg g[data-i="${i}"]`);
+    if (g) { g.classList.add('on'); if (i % 8 === 0) g.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); }
+    if (onStep) onStep(i);
+  };
+  let t = 0.08;
+  ev.forEach((e, i) => {
+    if (e.n.length === 1) playNote(midiOf(e.n[0]), t); else if (e.n.length) strum(eventFrets(e), t);
+    timers.push(setTimeout(() => mark(i), t * 1000));
+    t += e.d * spb;
+  });
+  const end = () => {
+    timers.forEach(clearTimeout); scorePlay = null;
+    host.querySelectorAll('.tabsvg g.on').forEach(g => g.classList.remove('on'));
+    const b = host.querySelector('.scPlay'); if (b) b.outerHTML = playBtnHtml(false);
+    bindScorePlay(host);
+    if (onStep) onStep(-1);
+  };
+  timers.push(setTimeout(end, t * 1000 + 200));
+  scorePlay = { host, stop: () => { end(); stopAll(); } };
+  const b = host.querySelector('.scPlay'); if (b) b.outerHTML = playBtnHtml(true);
+  bindScorePlay(host);
+}
+const playBtnHtml = on => `<button type="button" class="play scPlay${on ? ' stop' : ''}"><svg viewBox="0 0 24 24" aria-hidden="true">${on ? '<rect x="6" y="6" width="12" height="12" rx="1.5"/>' : '<path d="M7 4.5v15l12-7.5z"/>'}</svg><span>${on ? 'Parar' : 'Tocar'}</span></button>`;
+function bindScorePlay(host) {
+  const b = host.querySelector('.scPlay'), o = host._score;
+  if (b && o) b.onclick = () => (scorePlay && scorePlay.host === host ? stopScore() : playScore(host, o.ev, o.bpm, o.onStep));
+}
+// caixa com Tocar, o jeito de ver (partitura, tablatura ou as duas), a velocidade e o desenho
+function scoreBox(host, ev, o = {}) {
+  host._score = { ev, bpm: o.bpm || 90, onStep: o.onStep };
+  const playing = scorePlay && scorePlay.host === host;
+  const seg = (arr, cur, attr) => arr.map(([v, l]) => `<button type="button" data-${attr}="${v}" class="${String(v) === String(cur) ? 'on' : ''}">${l}</button>`).join('');
+  host.innerHTML = `<div class="sctools">${playBtnHtml(playing)}` +
+    `<div class="roots preg"><b>Ver:</b> ${seg([['both', 'Partitura e tablatura'], ['tab', 'Só tablatura'], ['staff', 'Só partitura']], state.sv, 'sv')}</div>` +
+    `<div class="roots preg"><b>Velocidade:</b> ${seg([[0.6, 'Devagar'], [1, 'Normal']], state.sspeed, 'ssp')}</div></div>` +
+    (ev.length ? `<div class="scorewrap">${scoreSvg(ev, { staff: state.sv !== 'tab', tab: state.sv !== 'staff', beats: o.beats || 4, spell: o.spell && (pc => o.spell(pc) || (state.sharps ? SHARP : FLAT)[pc]), sharps: state.sharps })}</div>`
+      : '<p class="hint">Ainda não há notas.</p>') +
+    (state.sv !== 'staff' ? '<p class="hint">Tablatura: cada linha é uma corda (a de cima é a 1ª, a mais fina) e o número é a casa; 0 = corda solta.</p>' : '');
+  bindScorePlay(host);
+  host.querySelectorAll('[data-sv]').forEach(b => b.onclick = () => { state.sv = b.dataset.sv; keepScroll(render); });
+  host.querySelectorAll('[data-ssp]').forEach(b => b.onclick = () => { state.sspeed = +b.dataset.ssp; stopScore(); keepScroll(render); });
+}
+
+/* ---------- ABA MÚSICAS ---------- */
+const TABS_KEY = 'braco-tabs', LINKS_KEY = 'braco-links';
+const loadJson = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return Array.isArray(v) ? v : d; } catch { return d; } };
+const saveJson = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
+let myTabs = loadJson(TABS_KEY, []), myLinks = loadJson(LINKS_KEY, []);
+state.m = { sel: { src: 'ready', id: SONGS[0].id }, ed: null, cur: -1, q: '', msg: '' };
+const songMemo = {};
+function currentSong() {
+  const m = state.m;
+  if (m.ed) return m.ed;
+  if (m.sel.src === 'mine') { const t = myTabs.find(x => x.id === m.sel.id); if (t) return { ...t, mine: true }; m.sel = { src: 'ready', id: SONGS[0].id }; }
+  const s = SONGS.find(x => x.id === m.sel.id) || SONGS[0];
+  return songMemo[s.id] || (songMemo[s.id] = { ...s, ev: parseSong(s.notes), ready: true });
+}
+const DURS = [[0.5, '♪ Colcheia (½)'], [1, '♩ Semínima (1)'], [2, 'Mínima (2)'], [4, 'Semibreve (4)']];
+function renderMusicas() {
+  const m = state.m, song = currentSong(), ed = m.ed;
+  // cabeçalho: nome, de quem é, e o que dá para fazer com ela
+  $('mHead').innerHTML = (ed
+    ? `<h2>${ed.id ? 'Mudando' : 'Escrevendo'}: <input id="mName" value="${esc(ed.name)}" maxlength="60" placeholder="Nome da música" aria-label="Nome da música"></h2>`
+    : `<h2>${esc(song.name)}</h2><p class="hint">${song.ready ? esc(song.by) + ' · melodia de domínio público' : 'Escrita por você'}</p>`) +
+    (m.msg ? `<p class="emsg">${esc(m.msg)}</p>` : '') +
+    (ed ? '' : '<p class="mbtns">' + (song.ready ? '<button type="button" class="link" id="mCopy">Mudar esta música (faz uma cópia sua)</button>'
+      : '<button type="button" class="link" id="mEditB">Mudar</button> <button type="button" class="link danger" id="mDel">Excluir</button>') +
+      ' <button type="button" class="play" id="mNew">+ Escrever uma música</button></p>');
+  if ($('mName')) $('mName').oninput = e => { ed.name = e.target.value; };
+  if ($('mCopy')) $('mCopy').onclick = () => { stopScore(); m.ed = { id: null, name: song.name + ' (minha)', bpm: song.bpm, beats: song.beats, ev: song.ev.map(e => ({ n: e.n.map(p => [...p]), d: e.d })), dur: 1, chord: false }; m.msg = ''; renderMusicas(); };
+  if ($('mEditB')) $('mEditB').onclick = () => { stopScore(); m.ed = { ...song, ev: song.ev.map(e => ({ n: e.n.map(p => [...p]), d: e.d })), dur: 1, chord: false }; m.msg = ''; renderMusicas(); };
+  if ($('mDel')) $('mDel').onclick = () => {
+    if (m.delArm !== song.id) { m.delArm = song.id; m.msg = 'Toque em Excluir de novo para apagar de vez.'; renderMusicas(); return; }
+    myTabs = myTabs.filter(x => x.id !== song.id); saveJson(TABS_KEY, myTabs); m.sel = { src: 'ready', id: SONGS[0].id }; m.delArm = null; m.msg = 'Música excluída.'; renderMusicas();
+  };
+  if ($('mNew')) $('mNew').onclick = () => { stopScore(); m.ed = { id: null, name: '', bpm: 90, beats: 4, ev: [], dur: 1, chord: false }; m.msg = ''; renderMusicas(); };
+  // braço: no editor, toque numa casa para pôr a nota; tocando, acende a nota da vez
+  const paintBoard = i => {
+    const e = i >= 0 ? song.ev[i] : ed ? song.ev[song.ev.length - 1] : song.ev[0];
+    drawBoard($('mBoard'), 24, { inScale: new Set(), names: null, rootPc: -1, all: !!ed, mark: new Set(e ? e.n.map(([s, f]) => s + ',' + f) : []),
+      onPick: ed ? sf => addTabNote(sf.split(',').map(Number)) : null });
+  };
+  paintBoard(-1);
+  $('mLegend').innerHTML = ed ? '<b>Toque nas casas do braço</b> para pôr as notas, uma depois da outra. A verde é a última que você pôs.'
+    : 'Em verde: a nota que está tocando. Toque em <b>Tocar</b> embaixo.';
+  // ferramentas do editor, logo abaixo do braço
+  $('mEdit').hidden = !ed;
+  if (ed) {
+    const seg = (arr, cur, attr) => arr.map(([v, l]) => `<button type="button" data-${attr}="${v}" class="${String(v) === String(cur) ? 'on' : ''}">${l}</button>`).join('');
+    $('mEdit').innerHTML =
+      `<div class="roots preg"><b>Duração da próxima nota:</b> ${seg(DURS, ed.dur, 'du')}</div>` +
+      `<div class="roots preg"><b>Notas juntas (acorde):</b> ${seg([['0', 'Não'], ['1', 'Sim']], ed.chord ? '1' : '0', 'ch')}</div>` +
+      `<div class="roots preg"><button type="button" id="mRest">Pôr uma pausa</button><button type="button" id="mUndo">Desfazer</button><button type="button" id="mClear" class="danger">Apagar tudo</button></div>` +
+      `<div class="roots preg"><b>Andamento:</b> ${seg([[60, 'Lento'], [80, 'Médio'], [100, 'Animado'], [120, 'Rápido']], ed.bpm, 'bp')}</div>` +
+      `<div class="roots preg"><b>Compasso:</b> ${seg([[4, '4 tempos'], [3, '3 tempos (valsa)']], ed.beats, 'bt')}</div>` +
+      `<p><button type="button" class="play" id="mSave">Guardar</button> <button type="button" class="link" id="mCancel">Sair sem guardar</button></p>` +
+      '<p class="hint">"Notas juntas: Sim" põe as notas na mesma coluna, para formar um acorde. A duração vale para a próxima nota que você puser.</p>';
+    $('mEdit').querySelectorAll('[data-du]').forEach(b => b.onclick = () => { ed.dur = +b.dataset.du; keepScroll(renderMusicas); });
+    $('mEdit').querySelectorAll('[data-ch]').forEach(b => b.onclick = () => { ed.chord = b.dataset.ch === '1'; keepScroll(renderMusicas); });
+    $('mEdit').querySelectorAll('[data-bp]').forEach(b => b.onclick = () => { ed.bpm = +b.dataset.bp; keepScroll(renderMusicas); });
+    $('mEdit').querySelectorAll('[data-bt]').forEach(b => b.onclick = () => { ed.beats = +b.dataset.bt; keepScroll(renderMusicas); });
+    $('mRest').onclick = () => { ed.ev.push({ n: [], d: ed.dur }); keepScroll(renderMusicas); };
+    $('mUndo').onclick = () => { const last = ed.ev[ed.ev.length - 1]; if (last && last.n.length > 1) last.n.pop(); else ed.ev.pop(); keepScroll(renderMusicas); };
+    $('mClear').onclick = () => { if (!ed.ev.length) return; if (!m.clearArm) { m.clearArm = true; m.msg = 'Toque em Apagar tudo de novo para apagar todas as notas.'; keepScroll(renderMusicas); return; } ed.ev = []; m.clearArm = false; m.msg = ''; keepScroll(renderMusicas); };
+    $('mSave').onclick = () => {
+      if (!ed.ev.length) { m.msg = 'Ponha pelo menos uma nota antes de guardar.'; renderMusicas(); return; }
+      const t = { id: ed.id || 't' + Date.now().toString(36), name: (ed.name || '').trim() || 'Minha música', bpm: ed.bpm, beats: ed.beats, ev: ed.ev };
+      myTabs = [...myTabs.filter(x => x.id !== t.id), t]; 
+      m.msg = saveJson(TABS_KEY, myTabs) ? `Guardada em As minhas: ${t.name}.` : 'Não deu para guardar neste navegador.';
+      m.ed = null; m.sel = { src: 'mine', id: t.id }; renderMusicas();
+    };
+    $('mCancel').onclick = () => { stopScore(); m.ed = null; m.msg = ''; m.clearArm = false; renderMusicas(); };
+  }
+  scoreBox($('mScore'), song.ev, { bpm: song.bpm, beats: song.beats, onStep: i => paintBoard(i) });
+  // listas
+  const card = (src, id, name, sub) => `<button type="button" class="pcard${!ed && m.sel.src === src && m.sel.id === id ? ' active' : ''}" data-src="${src}" data-id="${esc(id)}"><b>🎵 ${esc(name)}</b><span>${esc(sub)}</span></button>`;
+  $('mList').innerHTML = SONGS.map(s => card('ready', s.id, s.name, s.by)).join('');
+  $('mMine').innerHTML = myTabs.length ? myTabs.map(t => card('mine', t.id, t.name, `${t.ev.length} notas`)).join('')
+    : '<p class="hint">Ainda nenhuma. Toque em <b>+ Escrever uma música</b> ou em <b>Mudar esta música</b> numa das prontas.</p>';
+  document.querySelectorAll('#mList .pcard, #mMine .pcard').forEach(b => b.onclick = () => {
+    stopScore(); m.ed = null; m.msg = ''; m.delArm = null; m.sel = { src: b.dataset.src, id: b.dataset.id }; renderMusicas(); jumpTo('mHead');
+  });
+  // procurar na internet: as páginas abrem fora do app; o link pode ficar guardado aqui
+  $('mNet').innerHTML = '<h3 class="first">Procurar na internet</h3>' +
+    `<div class="mnet"><input id="mQ" type="search" placeholder="Nome da música ou do artista" value="${esc(m.q)}" enterkeyhint="search"></div>` +
+    '<div class="roots preg">' + SEARCH_SITES.map((x, i) => `<button type="button" data-site="${i}" title="${esc(x.hint)}">${esc(x.name)}</button>`).join('') + '</div>' +
+    '<p class="hint">Abre a página do site com a busca pronta, fora do app. As tablaturas de músicas conhecidas têm dono (direito autoral), por isso o app não copia: guarde o link abaixo para achar de novo.</p>' +
+    '<h3>Meus links</h3>' +
+    (myLinks.length ? '<div class="mlinks">' + myLinks.map((l, i) => `<p><a href="${esc(l.url)}" target="_blank" rel="noopener">🔗 ${esc(l.name)}</a> <button type="button" class="link danger" data-ldel="${i}">tirar</button></p>`).join('') + '</div>' : '<p class="hint">Nenhum link guardado.</p>') +
+    '<div class="mnet"><input id="mLN" placeholder="Nome (ex.: Asa Branca, tablatura)" maxlength="80"><input id="mLU" placeholder="Endereço (cole aqui o link da página)"><button type="button" id="mLAdd">Guardar link</button></div>';
+  $('mQ').oninput = e => { m.q = e.target.value; };
+  $('mNet').querySelectorAll('[data-site]').forEach(b => b.onclick = () => {
+    const q = (m.q || '').trim() || song.name || '';
+    window.open(SEARCH_SITES[+b.dataset.site].url(q), '_blank', 'noopener');
+  });
+  $('mNet').querySelectorAll('[data-ldel]').forEach(b => b.onclick = () => { myLinks.splice(+b.dataset.ldel, 1); saveJson(LINKS_KEY, myLinks); keepScroll(renderMusicas); });
+  $('mLAdd').onclick = () => {
+    let url = $('mLU').value.trim(); const name = $('mLN').value.trim() || url;
+    if (!url) return;
+    if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+    myLinks.push({ name, url }); saveJson(LINKS_KEY, myLinks); keepScroll(renderMusicas);
+  };
+}
+function addTabNote(p) {
+  const ed = state.m.ed; if (!ed) return;
+  const last = ed.ev[ed.ev.length - 1];
+  if (ed.chord && last && last.n.length && !last.n.some(q => q[0] === p[0])) last.n.push(p);
+  else ed.ev.push({ n: [p], d: ed.dur });
+  state.m.msg = ''; state.m.clearArm = false;
+  keepScroll(renderMusicas);
 }
 
 /* ---------- ABA ARPEJO ---------- */
@@ -1086,6 +1262,13 @@ function renderArpejo() {
   const range = state.areg !== 'all' ? state.areg.split('-').map(Number) : null;
   drawBoard($('aboard'), 24, { inScale: new Set(pcs), names, rootPc: root, all: false, range,
     only: state.aonce !== '0' ? oneOctave(root, pcs, ...(range || [0, 24]), +state.aonce) : null });
+  {
+    const rg = range || [0, 24], oct = state.aonce === '2' ? 2 : 1;
+    const pos = [...oneOctave(root, pcs, rg[0], rg[1], oct + 1)].map(k => k.split(',').map(Number));
+    const lo = Math.min(...pos.map(midiOf)), sel = pos.filter(p => midiOf(p) <= lo + 12 * oct);
+    $('aScoreBox').hidden = !sel.length;
+    if (sel.length) scoreBox($('aScore'), upDown(sel), { bpm: 80, spell: pc => names.get(pc) });
+  }
   // arpejos do campo harmônico maior da nota escolhida: tocar num troca o arpejo
   // o tom do campo fica parado ao tocar num acorde dele (só muda pela Nota lá em cima)
   const key = state.akey ?? root, sp = spelledScale(key, 'Maior', state.sharps);
@@ -1339,6 +1522,7 @@ function renderTab() {
   else if (state.tab === 'guitarra') renderGuitarra();
   else if (state.tab === 'progressoes') renderProgressoes();
   else if (state.tab === 'base') renderBase();
+  else if (state.tab === 'musicas') renderMusicas();
 }
 const TAB_INFO = {
   escalas: ['Escalas', 'As notas de cada escala desenhadas no braço'],
@@ -1347,12 +1531,13 @@ const TAB_INFO = {
   acordes: ['Acordes', 'Como montar qualquer acorde, com filtros e o sistema CAGED'],
   guitarra: ['Guitarra', 'Power chords, tríades e acordes de guitarrista nas 24 casas'],
   progressoes: ['Progressões', 'Sequências de acordes prontas ou montadas por você, em qualquer tom'],
+  musicas: ['Músicas', 'Tablatura e partitura: músicas prontas, as suas e links da internet'],
   base: ['Base', 'Acompanhamento em ciclo para ouvir ou tocar junto, em qualquer tom'],
   aprender: ['Aprender', 'Guia do aplicativo e explicações simples de música'],
 };
 function setTab(t) {
   tabJump = true;
-  stopProg(); // a base e a gravação continuam tocando em outra aba (a barra embaixo pausa, continua e fecha)
+  stopProg(); stopScore(); // a base e a gravação continuam tocando em outra aba (a barra embaixo pausa, continua e fecha)
   document.body.classList.remove('sheet-open');
   if (!TAB_INFO[t]) t = 'escalas';
   const [title, sub, short] = TAB_INFO[t];

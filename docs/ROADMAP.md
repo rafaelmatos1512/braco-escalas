@@ -11,6 +11,7 @@
 - Aba Progressões: 25 progressões em tom maior e 14 em menor, 11 estilos, com busca e filtro de estilo, em qualquer tom, com cada acorde no braço inteiro; opção de ver intervalos (1, 3, 5, b7) no braço.
 - Partes do braço: Escalas em 6 pedaços (0–4 … 20–24) com acordes na mesma parte (Tocar tudo em); em Escalas, Campos, Progressões e Acordes a parte alta vai em 13–16, 17–19 e 20–24; acorde sem forma no trecho usa a mais perto dele.
 - Aba Arpejo: notas do acorde no braço (1 ou 2 oitavas, parte do braço), ouvir subindo e descendo em 3 velocidades, arpejos do campo maior.
+- Tablatura e partitura (tab.js): em Escalas, Arpejo e Progressões; aba Músicas com 7 melodias de domínio público, editor de tablatura (tocar nas casas do braço), tocar com a nota acesa, busca em sites (Cifra Club, Songsterr…) e links guardados. Minhas músicas ficam só no navegador (localStorage), ainda sem servidor.
 
 - Som (síntese de corda no navegador), tema claro/escuro, cabeçalho fixo com título da aba, barra de abas embaixo no celular.
 

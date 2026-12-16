@@ -164,7 +164,7 @@ ol.str{padding-left:1.2rem;margin:6px 0}
   .font button{min-width:33px;height:36px;padding:0 4px;font-size:15px}
   .font button svg{width:18px;height:18px}
   .brand{gap:8px}
-  nav#tabs{position:fixed;left:0;right:0;bottom:0;z-index:40;display:grid;grid-template-columns:repeat(8,1fr);gap:0;
+  nav#tabs{position:fixed;left:0;right:0;bottom:0;z-index:40;display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:0;
     padding:4px 2px calc(4px + env(safe-area-inset-bottom));background:var(--navbg);border-top:1px solid var(--line);
     -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
   nav#tabs button{flex-direction:column;gap:2px;padding:6px 0;font-size:.66rem;border-bottom:0;border-radius:10px;letter-spacing:-.01em;min-width:0}
@@ -535,3 +535,39 @@ dialog#tunerDlg .small{color:var(--mut);font-size:.85rem;margin:0 0 10px}
 
 #chordInfo .big{font-size:1.35rem}
 #chordInfo .play,#aInfo .play{margin-left:8px;vertical-align:middle}
+
+/* tablatura e partitura */
+.scorebox>summary{cursor:pointer;font-weight:700;padding:4px 0;list-style:none}
+.scorebox>summary::-webkit-details-marker{display:none}
+.scorebox>summary::after{content:' ▾';color:var(--mut)}
+.scorebox[open]>summary::after{content:' ▴'}
+.sctools{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:6px 0}
+.sctools .roots{margin:0}
+.scorewrap{overflow-x:auto;background:var(--inner);border-radius:10px;padding:4px}
+.tabsvg{width:100%;min-width:640px;height:auto;display:block}
+.tabsvg .sl{stroke:var(--mut);stroke-width:1}
+.tabsvg .bl{stroke:var(--mut);stroke-width:1.2}
+.tabsvg .bl.end{stroke-width:3}
+.tabsvg .clef{font-size:46px;fill:var(--fg)}
+.tabsvg .oct{font-size:10px;fill:var(--mut)}
+.tabsvg .tabl{font-size:14px;font-weight:700;fill:var(--mut);text-anchor:middle}
+.tabsvg .tbg{fill:var(--inner)}
+.tabsvg .tn{font-size:14px;font-weight:700;fill:var(--fg);text-anchor:middle}
+.tabsvg .tr{font-size:18px;fill:var(--mut);text-anchor:middle}
+.tabsvg .nh{fill:var(--fg);stroke:var(--fg);stroke-width:1}
+.tabsvg .nh.hol{fill:none;stroke-width:1.6}
+.tabsvg .stem,.tabsvg .flag{stroke:var(--fg);stroke-width:1.4;fill:none}
+.tabsvg .acc,.tabsvg .rest{font-size:16px;fill:var(--fg);text-anchor:middle}
+.tabsvg .rest{font-size:22px}
+.tabsvg g.on .tn,.tabsvg g.on .acc{fill:#f59e0b}
+.tabsvg g.on .nh{fill:#f59e0b;stroke:#f59e0b}
+.tabsvg g.on .nh.hol{fill:none}
+.tabsvg g.on .stem,.tabsvg g.on .flag{stroke:#f59e0b}
+#mHead h2 input{font:inherit;color:var(--fg);background:var(--inner);border:1px solid var(--border);border-radius:8px;padding:4px 8px;max-width:100%}
+.mbtns{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.mnet{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
+.mnet input{flex:1 1 220px;font:inherit;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--inner);color:var(--fg)}
+.mnet button{font:inherit;padding:8px 14px;border-radius:10px;border:2px solid var(--border);background:var(--card);color:var(--fg);cursor:pointer}
+.mlinks p{margin:4px 0}
+.mlinks a{color:var(--acc)}
+@media (max-width:760px){ nav#tabs button{font-size:.58rem} }
