@@ -91,6 +91,7 @@ export function transposeEv(ev, k) {
 export function validTab(t) {
   return !!t && typeof t.id === 'string' && typeof t.name === 'string' && Array.isArray(t.ev) && t.ev.length <= 5000 &&
     t.ev.every(e => e && Array.isArray(e.n) && typeof e.d === 'number' && e.d > 0 && e.d <= 16 &&
+      (e.label === undefined || (typeof e.label === 'string' && e.label.length <= 20)) &&
       e.n.every(p => Array.isArray(p) && Number.isInteger(p[0]) && p[0] >= 0 && p[0] <= 5 && Number.isInteger(p[1]) && p[1] >= 0 && p[1] <= 24));
 }
 
@@ -170,7 +171,7 @@ export function scoreSvg(ev, { staff = true, tab = true, sharps = true, spell = 
         if (!e.n.length) out += `<text x="${cx}" y="${tTop + 35}" class="tr">·</text>`;
       }
       if (names) {
-        const lb = e.label || (e.n.length && e.n.length <= 2 ? [...e.n].sort((a, c) => midiOf(a) - midiOf(c)).map(p => noteLabel(p, spell, names)).join(' ') : '');
+        const lb = (typeof e.label === 'string' && e.label) || (e.n.length && e.n.length <= 2 ? [...e.n].sort((a, c) => midiOf(a) - midiOf(c)).map(p => noteLabel(p, spell, names)).join(' ') : '');
         if (lb) out += `<text x="${cx}" y="${nTop}" class="nm">${lb.replace(/[&<>]/g, '')}</text>`;
       }
       if (count) { const c = countLabel(b, beats); if (c) out += `<text x="${cx}" y="${cTop}" class="ct${c === '1' ? ' one' : ''}">${c}</text>`; }

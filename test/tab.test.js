@@ -62,6 +62,8 @@ test('validTab aceita música boa e recusa lixo', () => {
   assert.ok(!validTab({ id: 't1', name: 'X', ev: [{ n: [[0, 3]], d: 0 }] }));
   assert.ok(!validTab({ name: 'X', ev: [] }));
   assert.ok(!validTab(null));
+  assert.ok(validTab({ id: 't1', name: 'X', ev: [{ n: [[0, 3]], d: 4, label: 'G' }] }));
+  assert.ok(!validTab({ id: 't1', name: 'X', ev: [{ n: [[0, 3]], d: 4, label: { x: 1 } }] }));
 });
 
 test('tablatura escrita como o violonista fala: corda 6 = Mi grave', () => {

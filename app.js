@@ -1192,7 +1192,7 @@ let myTabs = loadJson(TABS_KEY, []).filter(validTab), myLinks = loadJson(LINKS_K
 const loadDraft = () => { try { const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); return d && validTab({ ...d, id: d.id || 'x' }) && d.ev.length ? d : null; } catch { return null; } };
 state.m = { sel: { src: 'ready', id: SONGS[0].id }, ed: null, q: '', msg: '', tr: 0, from: -1, draft: loadDraft() };
 const songMemo = {};
-const cloneEv = ev => ev.map(e => ({ n: e.n.map(p => [...p]), d: e.d }));
+const cloneEv = ev => ev.map(e => ({ n: e.n.map(p => [...p]), d: e.d, ...(e.label ? { label: e.label } : {}) }));
 function currentSong() {
   const m = state.m;
   if (m.ed) return m.ed;
@@ -1232,7 +1232,7 @@ const edDirty = () => { const ed = state.m.ed; return !!ed && ed.ev.length > 0 &
 function saveDraft() {
   const ed = state.m.ed;
   try {
-    if (edDirty()) localStorage.setItem(DRAFT_KEY, JSON.stringify({ id: ed.id, name: ed.name, bpm: ed.bpm, beats: ed.beats, ev: ed.ev }));
+    if (edDirty()) localStorage.setItem(DRAFT_KEY, JSON.stringify({ id: ed.id, name: ed.name, bpm: ed.bpm, beats: ed.beats, pickup: ed.pickup || 0, ev: ed.ev }));
     else localStorage.removeItem(DRAFT_KEY);
   } catch {}
 }
