@@ -578,6 +578,15 @@ button.back{font:inherit;font-weight:700;padding:8px 16px;border-radius:10px;bor
 .msel button{font:inherit;padding:6px 12px;border-radius:10px;border:2px solid var(--border);background:var(--card);color:var(--fg);cursor:pointer}
 .msel .hint{margin:0}
 .tabsvg .hit{fill:transparent}
+.tabsvg .nm{font-size:13px;font-weight:700;fill:var(--acc);text-anchor:middle}
+.tabsvg .ct{font-size:12px;fill:var(--mut);text-anchor:middle}
+.tabsvg .ct.one{font-weight:700;fill:var(--fg)}
+.tabsvg .tstr{font-size:11px;font-weight:700;fill:var(--mut);text-anchor:middle}
+.tabsvg g.on .nm,.tabsvg g.on .ct{fill:#f59e0b}
+.scopts{margin:4px 0 6px}
+.scopts>summary{cursor:pointer;font-weight:700;color:var(--acc);padding:4px 0}
+.scopts .roots{margin:4px 0}
+.mcat{margin:10px 0 4px;font-size:.95rem;color:var(--mut)}
 .tabsvg.pick g[data-i]{cursor:pointer}
 .tabsvg.pick g[data-i]:hover .hit{fill:rgba(148,163,184,.12)}
 .tabsvg g.sel .hit{fill:rgba(56,189,248,.22)}

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { noteToMidi, placeNote, parseSong, upDown, chordEvent, eventFrets, totalBeats, scoreSvg, midiOf, transposeEv, validTab } from '../tab.js';
-import { SONGS } from '../songs.js';
+import { noteToMidi, placeNote, parseSong, upDown, chordEvent, eventFrets, totalBeats, scoreSvg, midiOf, transposeEv, validTab, parseTab, noteLabel, countLabel } from '../tab.js';
+import { SONGS, CATS } from '../songs.js';
 
 test('nota escrita -> midi', () => {
   assert.equal(noteToMidi('C4'), 60);
@@ -18,12 +18,15 @@ test('violão soa uma oitava abaixo: Mi escrito na 1ª linha (E4) = 4ª corda ca
 
 test('todas as músicas prontas cabem no violão', () => {
   for (const s of SONGS) {
-    const ev = parseSong(s.notes);
-    assert.ok(ev.length > 10, s.name);
+    const ev = s.tab ? parseTab(s.tab) : parseSong(s.notes);
+    assert.ok(ev.length >= 4, s.name);
+    assert.ok(CATS.some(([c]) => c === s.cat), s.name + ': categoria');
     for (const e of ev) for (const [st, f] of e.n) assert.ok(st >= 0 && st <= 5 && f >= 0 && f <= 19, s.name);
     // a pauta mostra a mesma nota escrita (oitava acima do som)
-    const first = s.notes.split(' ')[0].split(':')[0];
-    assert.equal(midiOf(ev[0].n[0]) + 12, noteToMidi(first), s.name);
+    if (!s.tab) {
+      const first = s.notes.split(' ').map(t => t.split(':')[0]).find(t => t !== 'r');
+      assert.equal(midiOf(ev.find(e => e.n.length).n[0]) + 12, noteToMidi(first), s.name);
+    }
     assert.ok(totalBeats(ev) > 0);
   }
 });
@@ -59,4 +62,24 @@ test('validTab aceita música boa e recusa lixo', () => {
   assert.ok(!validTab({ id: 't1', name: 'X', ev: [{ n: [[0, 3]], d: 0 }] }));
   assert.ok(!validTab({ name: 'X', ev: [] }));
   assert.ok(!validTab(null));
+});
+
+test('tablatura escrita como o violonista fala: corda 6 = Mi grave', () => {
+  const ev = parseTab('6.3 1.0:2 r:0.5 6.3+5.2+4.0:4@G');
+  assert.deepEqual(ev[0], { n: [[0, 3]], d: 1 });
+  assert.deepEqual(ev[1], { n: [[5, 0]], d: 2 });
+  assert.deepEqual(ev[2], { n: [], d: 0.5 });
+  assert.deepEqual(ev[3], { n: [[0, 3], [1, 2], [2, 0]], d: 4, label: 'G' });
+  assert.throws(() => parseTab('7.3'));
+});
+
+test('nome das notas (como na partitura) e contagem dos tempos', () => {
+  const sharp = pc => ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'][pc];
+  assert.equal(noteLabel([1, 3], sharp), 'C');
+  assert.equal(noteLabel([1, 3], sharp, 'doremi'), 'Dó');
+  assert.equal(noteLabel([0, 2], sharp, 'doremi'), 'Fá♯');
+  assert.deepEqual([0, 0.5, 1, 1.5, 3, 4, 4.25].map(b => countLabel(b, 4)), ['1', 'e', '2', 'e', '4', '1', '']);
+  const svg = scoreSvg([{ n: [[1, 3]], d: 1 }, { n: [[1, 5]], d: 1 }], { names: 'doremi', count: true, strings: true, pickup: 1 });
+  assert.match(svg, />Dó</); assert.match(svg, />Ré</);
+  assert.match(svg, /class="ct one">1</); // anacruse de 1 tempo: a 2ª nota cai no 1 do compasso
 });

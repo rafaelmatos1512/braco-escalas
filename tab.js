@@ -45,6 +45,18 @@ export function parseSong(text) {
   return ev;
 }
 
+// tablatura escrita como o violonista fala: "corda.casa:duração", corda 6 = Mi grave … 1 = Mi agudo;
+// "+" junta notas num acorde e "@Nome" dá nome ao acorde ("6.3+5.2+4.0:4@G"); r = pausa
+export function parseTab(text) {
+  return text.trim().split(/\s+/).map(tok => {
+    const [body, label] = tok.split('@'), [nm, dd] = body.split(':'), d = dd ? +dd : 1;
+    const e = { n: nm === 'r' ? [] : nm.split('+').map(x => { const [c, f] = x.split('.').map(Number); return [6 - c, f]; }), d };
+    if (e.n.some(([s, f]) => !(s >= 0 && s <= 5 && f >= 0 && f <= 24))) throw new Error('casa inválida: ' + tok);
+    if (label) e.label = label;
+    return e;
+  });
+}
+
 // notas numa ordem de alturas (escala, arpejo): sobe e desce, cada uma meio tempo
 export function upDown(positions, d = 0.5) {
   const up = [...positions].sort((a, b) => midiOf(a) - midiOf(b) || b[0] - a[0]);
@@ -90,23 +102,38 @@ function written(sounding, spell) {
   const li = LETTERS.indexOf(name[0]), acc = name.slice(1);
   const alt = acc.startsWith('#') ? acc.length : -acc.length;
   const oct = Math.floor((m - alt - LETTER_PC[li]) / 12) - 1;
-  return { pos: oct * 7 + li, acc }; // pos 30 = E4 (linha de baixo da pauta)
+  return { pos: oct * 7 + li, acc, letter: name[0] }; // pos 30 = E4 (linha de baixo da pauta)
 }
 const ACC = { '#': '♯', '##': '𝄪', 'b': '♭', 'bb': '𝄫' };
+const SOLFA = { C: 'Dó', D: 'Ré', E: 'Mi', F: 'Fá', G: 'Sol', A: 'Lá', B: 'Si' };
+// nome de uma nota para escrever embaixo: "C♯" ou "Dó♯"
+export function noteLabel(p, spell, style = 'abc') {
+  const w = written(midiOf(p), spell);
+  return (style === 'doremi' ? SOLFA[w.letter] : w.letter) + (ACC[w.acc] || '');
+}
+// contagem do tempo dentro do compasso: 1, 2, 3… e "e" no meio do tempo
+export function countLabel(b, beats) {
+  const p = ((b % beats) + beats) % beats;
+  if (Math.abs(p - Math.round(p)) < 1e-6) return String((Math.round(p) % beats) + 1);
+  if (Math.abs(p - Math.floor(p) - 0.5) < 1e-6) return 'e';
+  return '';
+}
 
 // desenha partitura e/ou tablatura, quebrando em linhas; cada evento num <g data-i> para acender ao tocar
-export function scoreSvg(ev, { staff = true, tab = true, sharps = true, spell = null, beats = 4, width = 1000 } = {}) {
+// pickup = tempos antes do 1º compasso (anacruse); names = 'abc' | 'doremi' escreve o nome de cada nota embaixo;
+// count = escreve a contagem (1 e 2 e…); strings = número das cordas no lugar de TAB
+export function scoreSvg(ev, { staff = true, tab = true, sharps = true, spell = null, beats = 4, width = 1000, pickup = 0, names = null, count = false, strings = false } = {}) {
   spell = spell || (pc => (sharps ? SHARP : FLAT)[pc]);
-  const L = 58, R = 12, ST = staff ? 92 : 0, TB = tab ? 82 : 0, ROW = ST + TB + 16;
+  const L = 58, R = 12, ST = staff ? 92 : 0, TB = tab ? 82 : 0, NM = names ? 20 : 0, CT = count ? 18 : 0, ROW = ST + TB + NM + CT + 16;
   const wOf = e => Math.max(e.n.length > 1 ? 40 : 30, Math.min(150, e.d * 44));
   // quebra em linhas
   const rows = [[]];
-  let x = L, beat = 0;
+  let x = L, beat = pickup > 0 && pickup < beats ? beats - pickup : 0;
   ev.forEach((e, i) => {
     const w = wOf(e);
     if (x + w > width - R && rows[rows.length - 1].length) { rows.push([]); x = L; }
     const bar = beat > 0 && Math.abs(beat / beats - Math.round(beat / beats)) < 1e-6;
-    rows[rows.length - 1].push({ e, i, x: x + (bar ? 8 : 0), w, bar });
+    rows[rows.length - 1].push({ e, i, x: x + (bar ? 8 : 0), w, bar, b: beat });
     x += w + (bar ? 8 : 0); beat += e.d;
   });
   const H = rows.length * ROW + 8;
@@ -120,15 +147,19 @@ export function scoreSvg(ev, { staff = true, tab = true, sharps = true, spell = 
     }
     if (tab) {
       for (let k = 0; k < 6; k++) out += `<line x1="10" x2="${lineEnd}" y1="${tTop + k * 12}" y2="${tTop + k * 12}" class="sl"/>`;
-      ['T', 'A', 'B'].forEach((c, k) => { out += `<text x="22" y="${tTop + 19 + k * 17}" class="tabl">${c}</text>`; });
+      if (strings) for (let k = 0; k < 6; k++) out += `<text x="22" y="${tTop + k * 12 + 4}" class="tstr">${k + 1}</text>`;
+      else ['T', 'A', 'B'].forEach((c, k) => { out += `<text x="22" y="${tTop + 19 + k * 17}" class="tabl">${c}</text>`; });
     }
-    for (const { e, i, x: x0, w, bar } of row) {
+    const nTop = top + ST + TB + 14, cTop = nTop + NM;
+    if (names) out += `<text x="22" y="${nTop}" class="tstr">Nota</text>`;
+    if (count) out += `<text x="22" y="${cTop}" class="tstr">Conte</text>`;
+    for (const { e, i, x: x0, w, bar, b } of row) {
       if (bar) {
         if (staff) out += `<line x1="${x0 - 6}" x2="${x0 - 6}" y1="${sTop}" y2="${sTop + 40}" class="bl"/>`;
         if (tab) out += `<line x1="${x0 - 6}" x2="${x0 - 6}" y1="${tTop}" y2="${tTop + 60}" class="bl"/>`;
       }
       const cx = x0 + Math.min(w / 2, 16);
-      out += `<g data-i="${i}"><rect x="${x0 - 3}" y="${top}" width="${w}" height="${ST + TB + 4}" class="hit"/>`;
+      out += `<g data-i="${i}"><rect x="${x0 - 3}" y="${top}" width="${w}" height="${ST + TB + NM + CT + 4}" class="hit"/>`;
       if (staff) out += noteGlyphs(e, cx, sTop, spell);
       if (tab) {
         for (const [s, f] of e.n) {
@@ -138,6 +169,11 @@ export function scoreSvg(ev, { staff = true, tab = true, sharps = true, spell = 
         }
         if (!e.n.length) out += `<text x="${cx}" y="${tTop + 35}" class="tr">·</text>`;
       }
+      if (names) {
+        const lb = e.label || (e.n.length && e.n.length <= 2 ? [...e.n].sort((a, c) => midiOf(a) - midiOf(c)).map(p => noteLabel(p, spell, names)).join(' ') : '');
+        if (lb) out += `<text x="${cx}" y="${nTop}" class="nm">${lb.replace(/[&<>]/g, '')}</text>`;
+      }
+      if (count) { const c = countLabel(b, beats); if (c) out += `<text x="${cx}" y="${cTop}" class="ct${c === '1' ? ' one' : ''}">${c}</text>`; }
       out += '</g>';
     }
     if (row.length && r === rows.length - 1) {
