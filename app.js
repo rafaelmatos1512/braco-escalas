@@ -6,6 +6,7 @@ import { createPlayer, GROOVES, GROOVE_ORDER, GROOVE_OF } from './backing.js';
 import * as api from './api.js';
 import { parseSong, parseTab, upDown, chordEvent, eventFrets, scoreSvg, midiOf, transposeEv, validTab } from './tab.js';
 import { SONGS, CATS, SEARCH_SITES } from './songs.js';
+import { parseMidi, notesToEvents, pitchFrames, framesToNotes } from './import.js';
 import { REGIONS, shapeOf, generateVoicings, filterVoicings, cagedShapes, hasCaged, neckPositions, allPositions, findVoicing, powerChords, stringSetTriads } from './chords.js';
 
 const $ = id => document.getElementById(id);
@@ -1296,7 +1297,9 @@ function renderMusicas() {
       `<p class="mbtns"><button type="button" class="play" id="mDraftGo">Continuar escrevendo</button> <button type="button" class="link danger" id="mDraftDrop">${m.dropArm ? 'Toque de novo para jogar fora' : 'Jogar fora'}</button></p></div>` : '') +
     (ed ? '' : '<p class="mbtns">' + (song.ready ? '<button type="button" class="link" id="mCopy">Mudar esta música (faz uma cópia sua)</button>'
       : '<button type="button" class="link" id="mEditB">Mudar</button> <button type="button" class="link danger" id="mDel">Excluir</button>') +
-      ' <button type="button" class="link" id="mPrint">🖨 Imprimir</button> <button type="button" class="play" id="mNew">+ Escrever uma música</button></p>') +
+      ' <button type="button" class="link" id="mPrint">🖨 Imprimir</button> <button type="button" class="link" id="mOpen">📂 Abrir arquivo de música</button>' +
+      '<input type="file" id="mOpenF" accept=".mid,.midi,audio/*,.mp3,.wav,.m4a,.ogg,.flac,.aac" hidden> <button type="button" class="play" id="mNew">+ Escrever uma música</button></p>') +
+    (!ed && m.imp ? impHtml(m.imp) : '') +
     `<div class="roots preg"><b>Mudar o tom:</b> <button type="button" data-tr="-12">▼ Oitava</button><button type="button" data-tr="-1">▼ ½ tom</button>` +
     (ed ? '' : `<button type="button" data-tr="0" class="${tr ? '' : 'on'}">${tr ? 'Voltar ao original' : 'Original'}</button>`) +
     `<button type="button" data-tr="1">▲ ½ tom</button><button type="button" data-tr="12">▲ Oitava</button>` +
@@ -1312,6 +1315,7 @@ function renderMusicas() {
     myTabs = myTabs.filter(x => x.id !== song.id); saveTabs(); m.sel = { src: 'ready', id: SONGS[0].id }; m.delArm = null; m.tr = 0; m.from = -1; m.msg = 'Música excluída.'; renderMusicas();
   };
   if ($('mNew')) $('mNew').onclick = () => startEdit({});
+  bindImport();
   if ($('mPrint')) $('mPrint').onclick = () => printSong(song, ev);
   $('mHead').querySelectorAll('[data-tr]').forEach(b => b.onclick = () => {
     const k = +b.dataset.tr;
@@ -1439,6 +1443,80 @@ function renderMusicas() {
     if (!url) return;
     if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
     myLinks.push({ name, url }); saveTabs(); keepScroll(renderMusicas);
+  };
+}
+// abrir arquivo de música: MIDI lê as notas; áudio tira a melodia ouvindo (uma nota por vez)
+function impHtml(im) {
+  const seg = (arr, cur, attr) => arr.map(([v, l]) => `<button type="button" data-${attr}="${v}" class="${String(v) === String(cur) ? 'on' : ''}">${l}</button>`).join('');
+  const head = `<p><b>📂 ${esc(im.name)}</b> — ${im.kind === 'midi' ? 'arquivo MIDI (notas)' : 'gravação de áudio'}</p>`;
+  const body = im.kind === 'midi'
+    ? (im.data.tracks.length > 1 ? `<div class="roots preg"><b>Trilha (instrumento):</b> ${seg(im.data.tracks.map((t, i) => [i, `${esc(t.name)} (${t.notes.length} notas)`]), im.track, 'itr')}</div>` : '') +
+      `<div class="roots preg"><b>Pegar:</b> ${seg([['mel', 'Só a melodia'], ['all', 'Melodia e acordes']], im.mode, 'imo')}</div>` +
+      '<p class="hint">"Só a melodia" pega a nota mais aguda de cada momento, mais fácil de tocar. Notas muito graves ou agudas mudam de oitava para caber no violão.</p>'
+    : `<div class="roots preg"><b>Andamento da música:</b> ${seg([[60, 'Lento'], [80, 'Médio'], [100, 'Animado'], [120, 'Rápido']], im.bpm, 'ibp')}</div>` +
+      '<p class="hint">O app ouve a gravação e tira a <b>melodia, uma nota por vez</b> (até 3 minutos). Sai melhor com voz, assobio ou um instrumento sozinho. Com banda inteira ou acordes, muitas notas saem erradas: confira ouvindo e corrija no editor.</p>';
+  return `<div class="mimp box">${head}${body}<p class="mbtns"><button type="button" class="play" id="mImpGo"${im.busy ? ' disabled' : ''}>Transformar em tablatura e partitura</button> ` +
+    `<button type="button" class="link" id="mImpX">Cancelar</button> <span class="hint" id="mImpProg">${esc(im.prog || '')}</span></p></div>`;
+}
+function bindImport() {
+  const m = state.m;
+  if ($('mOpen')) $('mOpen').onclick = () => $('mOpenF').click();
+  if ($('mOpenF')) $('mOpenF').onchange = async e => {
+    const f = e.target.files && e.target.files[0]; if (!f) return;
+    const name = f.name.replace(/\.[^.]+$/, ''), buf = await f.arrayBuffer();
+    stopScore(); m.msg = '';
+    if (/\.midi?$/i.test(f.name) || /^MThd/.test(String.fromCharCode(...new Uint8Array(buf.slice(0, 4))))) {
+      try {
+        const data = parseMidi(new Uint8Array(buf));
+        const track = data.tracks.reduce((b, t, i) => (t.notes.length > data.tracks[b].notes.length ? i : b), 0);
+        m.imp = { kind: 'midi', name, data, track, mode: 'mel' };
+      } catch (err) { m.imp = null; m.msg = err.message; }
+    } else m.imp = { kind: 'audio', name, data: buf, bpm: 80 };
+    renderMusicas(); jumpTo('mHead');
+  };
+  const im = m.imp; if (!im || !$('mImpGo')) return;
+  const H = $('mHead');
+  H.querySelectorAll('[data-itr]').forEach(b => b.onclick = () => { im.track = +b.dataset.itr; keepScroll(renderMusicas); });
+  H.querySelectorAll('[data-imo]').forEach(b => b.onclick = () => { im.mode = b.dataset.imo; keepScroll(renderMusicas); });
+  H.querySelectorAll('[data-ibp]').forEach(b => b.onclick = () => { im.bpm = +b.dataset.ibp; keepScroll(renderMusicas); });
+  $('mImpX').onclick = () => { im.cancel = true; m.imp = null; renderMusicas(); };
+  $('mImpGo').onclick = async () => {
+    const done = (ev, bpm, beats, extra) => {
+      if (m.imp !== im) return;
+      m.imp = null;
+      if (!ev.length) { m.msg = 'Não achei notas para transformar neste arquivo.'; renderMusicas(); return; }
+      startEdit({ name: im.name, bpm, beats, ev }, true);
+      m.msg = `Pronto: ${ev.length} notas${extra || ''}. Toque em Tocar para ouvir, corrija o que precisar e toque em Guardar.`;
+      renderMusicas();
+    };
+    if (im.kind === 'midi') {
+      const d = im.data, r = notesToEvents(d.tracks[im.track].notes, d.ppq, { melody: im.mode === 'mel', beats: d.beats });
+      return done(r.ev, Math.max(40, Math.min(200, d.bpm)), d.beats);
+    }
+    // áudio: abre, deixa em mono e taxa baixa (mais rápido), e ouve aos pedaços para a tela não travar
+    const prog = t => { im.prog = t; const el = $('mImpProg'); if (el) el.textContent = t; };
+    im.busy = true; $('mImpGo').disabled = true; prog('Abrindo a gravação…');
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      const ctx = new AC(), dec = await ctx.decodeAudioData(im.data.slice(0)); ctx.close?.();
+      const SR = 11025, dur = Math.min(dec.duration, 180);
+      const off = new OfflineAudioContext(1, Math.ceil(dur * SR), SR), src = off.createBufferSource();
+      src.buffer = dec; src.connect(off.destination); src.start();
+      const x = (await off.startRendering()).getChannelData(0);
+      const hop = 256, step = hop * 300, frames = [];
+      for (let i = 0; i < x.length; i += step) {
+        if (im.cancel) return;
+        frames.push(...pitchFrames(x, SR, { hop, from: i, to: Math.min(x.length, i + step - hop) }));
+        prog(`Ouvindo a música… ${Math.min(100, Math.round((i + step) / x.length * 100))}%`);
+        await new Promise(r => setTimeout(r, 0));
+      }
+      const notes = framesToNotes(frames, hop / SR);
+      const r = notesToEvents(notes, 60 / im.bpm, { melody: true, beats: 4 });
+      done(r.ev, im.bpm, 4, dec.duration > 180 ? ' (só os 3 primeiros minutos)' : '');
+    } catch {
+      im.busy = false; prog('');
+      m.msg = 'Não consegui abrir esta gravação. Tente um arquivo MP3 ou WAV.'; m.imp = null; renderMusicas();
+    }
   };
 }
 function addTabNote(p) {

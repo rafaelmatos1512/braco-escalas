@@ -574,6 +574,8 @@ dialog#tunerDlg .small{color:var(--mut);font-size:.85rem;margin:0 0 10px}
 button.back{font:inherit;font-weight:700;padding:8px 16px;border-radius:10px;border:2px solid var(--border);background:var(--inner);color:var(--fg);cursor:pointer}
 .mdraft{border:2px dashed var(--acc);border-radius:12px;padding:8px 12px;margin:8px 0}
 .mdraft p{margin:4px 0}
+.mimp{border:2px solid var(--acc);margin:8px 0}
+.mimp p{margin:4px 0}
 .msel{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 6px;padding:6px 10px;border-radius:10px;background:rgba(56,189,248,.12)}
 .msel button{font:inherit;padding:6px 12px;border-radius:10px;border:2px solid var(--border);background:var(--card);color:var(--fg);cursor:pointer}
 .msel .hint{margin:0}
