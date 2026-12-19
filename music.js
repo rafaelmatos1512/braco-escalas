@@ -221,10 +221,17 @@ function chordsFromNotes(root, name, useSharps) {
   if (name === 'Cromática') return [];
   const n = scaleNotes(root, name), sp = spelledScale(root, name, useSharps), lb = scaleDegreeLabels(root, name, useSharps), has = new Set(n), out = [];
   n.forEach((r, i) => {
-    const t = CHORD_TRY.find(([, , iv]) => iv.every(x => has.has((r + x) % 12)));
-    if (!t) return;
-    const roman = t[0] === 'menor' ? lb[i].toLowerCase() : t[0] === 'dim' ? lb[i].toLowerCase() + '°' : t[0] === 'aug' ? lb[i] + '+' : lb[i];
-    out.push({ chord: sp[i] + t[1], rn: sp[i], type: t[0], roman, notes: t[2].map(x => (r + x) % 12) });
+    const fits = (root, iv) => iv.every(x => has.has((root + x) % 12));
+    const rom = (k, type) => type === 'menor' ? lb[k].toLowerCase() : type === 'dim' ? lb[k].toLowerCase() + '°' : type === 'aug' ? lb[k] + '+' : lb[k];
+    const t = CHORD_TRY.find(([, , iv]) => fits(r, iv));
+    if (t) { out.push({ chord: sp[i] + t[1], rn: sp[i], type: t[0], roman: rom(i, t[0]), notes: t[2].map(x => (r + x) % 12) }); return; }
+    // sem acorde com esta nota de base: um acorde da escala que tem esta nota, invertido (ela no baixo): C/E, Cm/Eb
+    for (const [type, suf, iv] of CHORD_TRY.slice(0, 6)) {
+      const j = n.findIndex((q, k) => k !== i && iv.includes((r - q + 12) % 12) && fits(q, iv));
+      if (j >= 0) { out.push({ chord: sp[j] + suf + '/' + sp[i], rn: sp[j], type, roman: rom(j, type) + '/' + lb[i], notes: iv.map(x => (n[j] + x) % 12), bass: r }); return; }
+    }
+    // último caso: com sétima e quinta diminuta (C7(b5))
+    if (fits(r, [0, 4, 6, 10])) out.push({ chord: sp[i] + '7(b5)', rn: sp[i], type: '7b5', roman: lb[i] + '7(b5)', notes: [0, 4, 6, 10].map(x => (r + x) % 12) });
   });
   return out;
 }

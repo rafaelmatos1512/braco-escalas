@@ -992,7 +992,7 @@ function renderScaleChords(hf, sp) {
   const campo = !!harmonicField(state.root, state.scale, state.sharps), proprio = !campo && !scaleParent(state.scale) && state.scale !== 'Blues';
   const chords = hf.map(c => {
     const t = CHORD_TYPES[c.type], rn = c.rn || c.chord.replace(/[m°+]$/, '');
-    return { name: c.chord, roman: c.roman, rootPc: c.notes[0], pcs: c.notes, names: spellChordFromRoot(rn, t.iv, t.letters), v: scaleVoicing(c.notes[0], c.type) };
+    return { name: c.chord, roman: c.roman, rootPc: c.notes[0], pcs: c.notes, names: spellChordFromRoot(rn, t.iv, t.letters), v: scaleVoicing(c.notes[0], c.type, c.bass) };
   });
   const er = state.escreg || '';
   box.innerHTML = seqCards(chords, state.schord) +
@@ -1029,7 +1029,7 @@ function renderEscalas() {
   if (state.schordKey !== state.root + '|' + state.scale + '|' + state.sharps) { state.schordKey = state.root + '|' + state.scale + '|' + state.sharps; state.schord = null; }
   const sch = hf && state.schord != null ? hf[state.schord] : null;
   // acorde escolhido: o braço mostra a mesma forma do desenho (não as notas dele espalhadas pelo braço todo)
-  const schV = sch && scaleVoicing(sch.notes[0], sch.type);
+  const schV = sch && scaleVoicing(sch.notes[0], sch.type, sch.bass);
   const schNames = sch && nameMap(sch.notes, spellChordFromRoot(sch.rn || sch.chord.replace(/[m°+]$/, '').replace(/7$/, ''), CHORD_TYPES[sch.type].iv, CHORD_TYPES[sch.type].letters));
   drawBoard($('board'), state.frets, {
     inScale: new Set(notes), names: schNames || names, exact: schV ? schV.frets : null, hl: state.sel ? state.sel.notes : null, range: state.ereg && state.ereg !== 'all' ? state.ereg.split('-').map(Number) : null,
@@ -1651,7 +1651,20 @@ function nearestInRegion(list, r) {
   return list.length ? [...list].sort((a, b) => d(a) - d(b))[0] : null;
 }
 // forma do acorde dentro da parte do braço escolhida em Escalas (a mais fácil que cabe; senão a mais próxima)
-function scaleVoicing(rootPc, type) {
+function scaleVoicing(rootPc, type, bass) {
+  // acorde invertido (C/E): só as formas com aquela nota no baixo
+  let inv = null;
+  if (bass != null && bass !== rootPc) {
+    const low = v => { const s = v.frets.findIndex(f => f >= 0); return s < 0 ? -1 : midiAt(s, v.frets[s]) % 12; };
+    inv = generateVoicings(rootPc, CHORD_TYPES[type].iv).filter(v => low(v) === bass);
+    if (!inv.length) inv = null;
+  }
+  if (inv) {
+    const reg = state.escreg ? REGIONS[state.escreg] : state.ereg && state.ereg !== 'all' ? state.ereg.split('-').map(Number) : null;
+    if (!reg) return inv[0];
+    const [lo, hi] = reg, dist = v => Math.max(0, lo - v.minF) + Math.max(0, v.maxF - hi);
+    return [...inv].sort((a, b) => dist(a) - dist(b) || a.score - b.score)[0];
+  }
   if (state.escreg) {
     const list = type === '5' ? powerChords(rootPc) : allPositions(rootPc, type, CHORD_TYPES[type].iv);
     const f = filterVoicings(list, { region: state.escreg, open: 'any', barre: 'any', bass: 'any', min: 0 });

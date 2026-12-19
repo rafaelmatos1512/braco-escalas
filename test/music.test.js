@@ -166,8 +166,11 @@ test('escalas novas das folhas (nº 1 a 27): notas em C, graus e explicação', 
   assert.deepEqual(scaleChords(0, 'Cromática', false), []);
   // sem escala de origem: para cada nota, o 1º acorde só com notas da escala
   assert.equal(scaleChords(0, 'Tom Inteiro (Hexafônica)', false).map(c => c.chord).join(' '), 'C+ D+ E+ F#+ G#+ Bb+');
-  assert.equal(scaleChords(0, 'Menor Cigana', false).map(c => c.chord).join(' '), 'Cm Eb+ G Ab B');
-  assert.equal(scaleChords(0, 'Hirajoshi', false).map(c => c.chord + ' ' + c.roman).join(', '), 'Cm i, Gsus4 V, Ab bVI');
+  assert.equal(scaleChords(0, 'Menor Cigana', false).map(c => c.chord).join(' '), 'Cm G/D Eb+ B/F# G Ab B'); // nota sem acorde próprio ganha um acorde da escala invertido
+  assert.equal(scaleChords(0, 'Hirajoshi', false).map(c => c.chord + ' ' + c.roman).join(', '), 'Cm i, Gsus4/D V/II, Ab/Eb bVI/bIII, Gsus4 V, Ab bVI');
+  // toda nota de escala de até 7 notas tem acorde (menos a Cromática e o Blues, que tem os 3 do blues)
+  for (const n of ['Penta Blues Maior', 'Pentatônica 7(#4)', 'Penta Blues Voodoo', 'Menor Cigana', 'Hirajoshi'])
+    for (const r of [0, 5, 9]) assert.equal(scaleChords(r, n, true).length, scaleNotes(r, n).length, n + ' ' + r);
 });
 
 test('arpejo: 1 oitava acende cada nota do acorde uma vez; 2 oitavas sobe mais uma volta e termina na nota principal', () => {
