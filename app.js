@@ -1606,8 +1606,10 @@ function fieldRow(f, idx, name) {
 const fieldShapes = f => {
   const r = f.notes[0], k = state.fkind || 'normal';
   // braço inteiro (até a casa 24): a mais fácil primeiro, depois uma de cada região, subindo
-  let list = k === 'pow' && powOk(f.type) ? powerChords(r) : k === 'pow' ? triadsOf(r, CHORD_TYPES[f.type].iv) : k === 'tri' ? triadsOf(r, CHORD_TYPES[f.type].iv) : allPositions(r, f.type, CHORD_TYPES[f.type].iv);
+  const inv = (k === 'normal' || k === 'ten') && bassShapes(r, f.type, f.bass);
+  let list = inv ? inv : k === 'pow' && powOk(f.type) ? powerChords(r) : k === 'pow' ? triadsOf(r, CHORD_TYPES[f.type].iv) : k === 'tri' ? triadsOf(r, CHORD_TYPES[f.type].iv) : allPositions(r, f.type, CHORD_TYPES[f.type].iv);
   if (state.freg) { const all = list; list = filterVoicings(list, { region: state.freg, open: 'any', barre: 'any', bass: 'any', min: 0 }); if (!list.length && all.length) { list = [nearestInRegion(all, state.freg)]; list.near = true; } }
+  else if (inv) list = [inv[0], ...inv.slice(1).sort((a, b) => a.minF - b.minF)];
   else if (k === 'normal' || k === 'ten') { const easy = voicingsOf(r, f.type).find(v => v.bassIsRoot); list = [easy, ...list.filter(v => v !== easy && (!easy || v.frets.join() !== easy.frets.join())).sort((a, b) => a.minF - b.minF)].filter(Boolean); }
   const out = list.slice(0, state.fmore ? 24 : 8); out.total = list.length; out.near = list.near; return out;
 };
@@ -1651,14 +1653,16 @@ function nearestInRegion(list, r) {
   return list.length ? [...list].sort((a, b) => d(a) - d(b))[0] : null;
 }
 // forma do acorde dentro da parte do braço escolhida em Escalas (a mais fácil que cabe; senão a mais próxima)
+// formas de um acorde invertido (C/E): só as que têm aquela nota no baixo, a mais fácil primeiro; null se não for invertido
+function bassShapes(rootPc, type, bass) {
+  if (bass == null || bass === rootPc) return null;
+  const low = v => { const s = v.frets.findIndex(f => f >= 0); return s < 0 ? -1 : midiAt(s, v.frets[s]) % 12; };
+  const l = generateVoicings(rootPc, CHORD_TYPES[type].iv).filter(v => low(v) === bass);
+  return l.length ? l : null;
+}
 function scaleVoicing(rootPc, type, bass) {
   // acorde invertido (C/E): só as formas com aquela nota no baixo
-  let inv = null;
-  if (bass != null && bass !== rootPc) {
-    const low = v => { const s = v.frets.findIndex(f => f >= 0); return s < 0 ? -1 : midiAt(s, v.frets[s]) % 12; };
-    inv = generateVoicings(rootPc, CHORD_TYPES[type].iv).filter(v => low(v) === bass);
-    if (!inv.length) inv = null;
-  }
+  const inv = bassShapes(rootPc, type, bass);
   if (inv) {
     const reg = state.escreg ? REGIONS[state.escreg] : state.ereg && state.ereg !== 'all' ? state.ereg.split('-').map(Number) : null;
     if (!reg) return inv[0];
