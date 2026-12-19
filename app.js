@@ -1846,6 +1846,47 @@ function segmentize(id) {
   const sync = () => box.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === sel.value));
   sync();
 }
+// escolhas de cada tela guardadas neste aparelho: trocar de tela, fechar ou recarregar e voltar tudo como estava
+const SAVE_KEY = 'braco-estado';
+const SAVE_TOP = ['tab', 'root', 'scale', 'sharps', 'ereg', 'eonce', 'escreg', 'croot', 'ctype', 'fkind', 'freg', 'atype', 'areg', 'aonce', 'aspeed', 'akey', 'sv', 'sspeed', 'sloop'];
+const SAVE_SUB = { cf: null, g: ['pos', 'limit'], p: ['playing', 'ed', 'pos'], b: ['playing', 'pausada', 'player', 'link', 'msg', 'fonte', 'mudo', 'played', 'curKey', 'nome'], m: ['ed', 'msg', 'draft', 'from', 'delArm', 'clearArm', 'dropArm', 'q'] };
+const sameType = (a, b) => a === null || a === undefined || typeof a === typeof b;
+function saveState() {
+  try {
+    const o = {};
+    SAVE_TOP.forEach(k => { if (state[k] !== undefined) o[k] = state[k]; });
+    for (const [k, skip] of Object.entries(SAVE_SUB)) {
+      if (!state[k]) continue;
+      o[k] = {}; for (const [kk, v] of Object.entries(state[k])) if (!(skip || []).includes(kk) && typeof v !== 'function') o[k][kk] = v;
+    }
+    localStorage.setItem(SAVE_KEY, JSON.stringify(o));
+  } catch {}
+}
+function loadState() {
+  let o; try { o = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch { o = null; }
+  if (!o || typeof o !== 'object') return;
+  SAVE_TOP.forEach(k => { if (k in o && sameType(state[k], o[k])) state[k] = o[k]; });
+  for (const [k, skip] of Object.entries(SAVE_SUB)) {
+    if (!o[k] || typeof o[k] !== 'object' || !state[k]) continue;
+    for (const [kk, v] of Object.entries(o[k])) if (!(skip || []).includes(kk) && sameType(state[k][kk], v)) state[k][kk] = v;
+  }
+  if (!SCALES[state.scale]) state.scale = 'Maior';
+  if (!(state.root >= 0 && state.root < 12)) state.root = 5;
+  if (state.m && state.m.sel && !(state.m.sel.src === 'mine' || SONGS.some(x => x.id === state.m.sel.id))) state.m.sel = { src: 'ready', id: SONGS[0].id };
+  $('sharps').checked = state.sharps;
+  const setV = (id, v) => { const e = $(id); if (e && v != null && [...e.options].some(x => x.value === String(v))) e.value = String(v); };
+  setV('ereg', state.ereg); setV('eonce', state.eonce); setV('areg', state.areg); setV('aonce', state.aonce); setV('aspeed', state.aspeed);
+  setV('region', state.cf.region); setV('copen', state.cf.open); setV('cbarre', state.cf.barre); setV('cbass', state.cf.bass); setV('cmin', state.cf.min);
+  setV('gkind', state.g.kind); setV('gtri', state.g.tri); setV('gset', state.g.set); setV('glabels', state.g.labels);
+  setV('pmode', state.p.mode); setV('plabels', state.p.labels);
+}
+loadState();
+let saveTimer = null;
+const saveSoon = () => { clearTimeout(saveTimer); saveTimer = setTimeout(saveState, 300); };
+document.addEventListener('click', saveSoon, true);
+document.addEventListener('change', saveSoon, true);
+addEventListener('pagehide', saveState);
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveState(); });
 ['areg', 'aonce', 'aspeed', 'hide', 'ereg', 'eonce', 'region', 'copen', 'cbarre', 'cbass', 'cmin', 'gkind', 'gtri', 'gset', 'glabels', 'pmode', 'plabels'].forEach(segmentize);
 
 // listas longas: menu próprio no lugar da lista nativa do navegador
@@ -2039,6 +2080,6 @@ const CHORD_LEGEND = '<b>Como ler os desenhos:</b> as linhas em pé são as cord
 document.querySelectorAll('[data-chord-legend]').forEach(el => { el.innerHTML = CHORD_LEGEND; });
 
 fillRoots();
-setTab(location.hash.slice(1) || 'escalas');
+setTab(location.hash.slice(1) || state.tab || 'escalas');
 carregarConta();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
