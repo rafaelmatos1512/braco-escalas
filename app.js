@@ -1858,6 +1858,10 @@ function setTab(t) {
   stopProg(); stopScore(); // a base e a gravação continuam tocando em outra aba (a barra embaixo pausa, continua e fecha)
   document.body.classList.remove('sheet-open');
   if (!TAB_INFO[t]) t = 'escalas';
+  // cada tela lembra até onde foi rolada: ao voltar, continua no mesmo lugar
+  if (!state.scrolls || typeof state.scrolls !== 'object') state.scrolls = {};
+  if (state.tabShown && state.tabShown !== t) state.scrolls[state.tabShown] = scrollY;
+  state.tabShown = t;
   const [title, sub, short] = TAB_INFO[t];
   $('pageTitle').textContent = short && innerWidth <= 760 ? short : title; $('pageSub').textContent = sub;
   document.title = `${title} · Braço e Escalas`;
@@ -1868,7 +1872,10 @@ function setTab(t) {
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
   Object.keys(TAB_INFO).forEach(x => $('tab-' + x).hidden = x !== t);
   $('root').closest('.bar').hidden = !['escalas', 'campos', 'arpejo'].includes(t);
-  render(); window.scrollTo(0, 0); nowBar();
+  render(); nowBar();
+  const y = +state.scrolls[t] || 0;
+  window.scrollTo(0, y);
+  requestAnimationFrame(() => { if (state.tab === t && Math.abs(scrollY - y) > 2) window.scrollTo(0, y); }); // depois que a tela termina de montar
 }
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => setTab(b.dataset.tab));
 $('root').onchange = e => {
@@ -1933,11 +1940,12 @@ function segmentize(id) {
 }
 // escolhas de cada tela guardadas neste aparelho: trocar de tela, fechar ou recarregar e voltar tudo como estava
 const SAVE_KEY = 'braco-estado';
-const SAVE_TOP = ['tab', 'root', 'roots', 'schordKey', 'scale', 'sharps', 'ereg', 'eonce', 'escreg', 'schord', 'sel', 'fsel', 'fshape', 'cvoice', 'croot', 'ctype', 'fkind', 'freg', 'atype', 'areg', 'aonce', 'aspeed', 'akey', 'sv', 'sspeed', 'sloop'];
+const SAVE_TOP = ['tab', 'scrolls', 'root', 'roots', 'schordKey', 'scale', 'sharps', 'ereg', 'eonce', 'escreg', 'schord', 'sel', 'fsel', 'fshape', 'cvoice', 'croot', 'ctype', 'fkind', 'freg', 'atype', 'areg', 'aonce', 'aspeed', 'akey', 'sv', 'sspeed', 'sloop'];
 const SAVE_SUB = { cf: null, g: ['pos', 'limit'], p: ['playing', 'ed', 'pos'], b: ['playing', 'pausada', 'player', 'link', 'msg', 'fonte', 'mudo', 'played', 'curKey', 'nome'], m: ['ed', 'msg', 'draft', 'from', 'delArm', 'clearArm', 'dropArm', 'q'] };
 const sameType = (a, b) => a === null || a === undefined || typeof a === typeof b;
 function saveState() {
   try {
+    if (state.tabShown) (state.scrolls = state.scrolls || {})[state.tabShown] = scrollY;
     const o = {};
     SAVE_TOP.forEach(k => { if (state[k] !== undefined) o[k] = state[k]; });
     for (const [k, skip] of Object.entries(SAVE_SUB)) {
