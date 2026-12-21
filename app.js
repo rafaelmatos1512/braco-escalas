@@ -1578,7 +1578,7 @@ function renderArpejo() {
   $('aChords').innerHTML = `<h3>Arpejos do campo de ${esc(sp[0])} maior</h3>` + seqCards(f, cur) +
     `<p class="hint">Toque num acorde para ver e ouvir o arpejo dele. Para mudar o tom, escolha outra <b>Nota</b> lá em cima.</p>`;
   $('aChords').querySelectorAll('.pc').forEach(b => b.onclick = () => {
-    const c = f[+b.dataset.i]; state.akey = key; state.root = c.rootPc; state.atype = c.type; $('root').value = state.root;
+    const c = f[+b.dataset.i]; state.akey = key; state.root = state.roots.arpejo = c.rootPc; state.atype = c.type; $('root').value = state.root;
     keepScroll(renderArpejo); refreshDropdowns();
     const tt = CHORD_TYPES[c.type]; sequence([...tt.iv.map(i => 48 + c.rootPc + i), 60 + c.rootPc], +state.aspeed);
   });
