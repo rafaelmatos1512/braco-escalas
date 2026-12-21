@@ -206,12 +206,19 @@ export function scaleChords(root, name, useSharps) {
   const f = harmonicField(root, name, useSharps);
   if (f) return f;
   const n = scaleNotes(root, name);
-  if (PARENT[name]) return harmonicField(root, PARENT[name], useSharps).filter(c => n.includes(c.notes[0]));
+  if (PARENT[name]) {
+    // acordes da escala de origem; nota que ela não tem (a nota de passagem do bebop, o B da Harmoeólia) ganha o acorde dela
+    const fromParent = harmonicField(root, PARENT[name], useSharps).filter(c => n.includes(c.notes[0]));
+    const own = chordsFromNotes(root, name, useSharps);
+    return n.map(r => fromParent.find(c => c.notes[0] === r) || own.find(c => (c.bass ?? c.notes[0]) === r)).filter(Boolean);
+  }
   if (name !== 'Blues') return chordsFromNotes(root, name, useSharps);
-  const sp = spelledScale(root, 'Maior', useSharps);
-  return [[0, 0, 'I7'], [3, 5, 'IV7'], [4, 7, 'V7']].map(([d, st, roman]) => {
-    const r = (root + st) % 12;
-    return { chord: sp[d] + '7', rn: sp[d], type: '7', roman, notes: [0, 4, 7, 10].map(x => (r + x) % 12) };
+  // blues: um acorde com sétima em cada nota da escala; I7, IV7 e V7 são os principais, bIII7, bV7 e bVII7 são de passagem
+  const sp = spelledScale(root, 'Blues', useSharps), lb = scaleDegreeLabels(root, 'Blues', useSharps);
+  const ROM = { 1: 'I', 2: 'II', 3: 'III', 4: 'IV', 5: 'V', 6: 'VI', 7: 'VII' };
+  return n.map((r, i) => {
+    const m = /^([b#]*)(\d)$/.exec(lb[i]), roman = (m ? m[1] + ROM[m[2]] : lb[i]) + '7';
+    return { chord: sp[i] + '7', rn: sp[i], type: '7', roman, notes: [0, 4, 7, 10].map(x => (r + x) % 12) };
   });
 }
 // escalas sem campo nem escala de origem (diminuta, tom inteiro, cigana, hirajoshi…): para cada nota, o 1º acorde

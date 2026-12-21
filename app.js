@@ -1001,7 +1001,7 @@ function renderScaleChords(hf, sp) {
       .map(([k, l]) => `<button type="button" data-er="${k}" class="${k === er ? 'on' : ''}">${l}</button>`).join('') +
     '</div><p class="hint">Muda a forma de todos os acordes de uma vez para aquela parte do braço. Normal: segue a <b>Parte do braço</b> escolhida acima.</p>' +
     (campo ? `<h3>Acordes desta escala (campo harmônico)</h3><p class="hint">São os 7 acordes que combinam com a escala ${esc(sp[0] + ' ' + state.scale)}. `
-    : state.scale === 'Blues' ? `<h3>Acordes do blues</h3><p class="hint">No blues em ${esc(sp[0])} se usam estes 3 acordes com sétima (I7, IV7 e V7), os mesmos do blues de 12 compassos. A escala Blues serve para solar em cima de todos eles. `
+    : state.scale === 'Blues' ? `<h3>Acordes do blues</h3><p class="hint">No blues em ${esc(sp[0])} todo acorde leva sétima. Os principais são o <b>I7, IV7 e V7</b>, os do blues de 12 compassos; o <b>bIII7, bV7 e bVII7</b> são acordes de passagem, que dão o tempero do blues. A escala Blues serve para solar em cima de todos eles. `
     : proprio ? `<h3>Acordes desta escala</h3><p class="hint">Para cada nota da ${esc(sp[0] + ' ' + state.scale)}, o acorde que usa só notas dela (maior, menor, diminuto, aumentado ou suspenso). Nota sem acorde assim fica de fora. `
     : `<h3>Acordes desta escala</h3><p class="hint">A ${esc(sp[0] + ' ' + state.scale)} tem ${sp.length} notas; ${sp.length > 7 ? 'estes são os acordes que combinam com ela' : 'cada uma tem o seu acorde'}. Eles vêm da escala ${scaleParent(state.scale)} de ${esc(sp[0])}, que tem quase as mesmas notas. `) + `Toque num acorde para ouvir e ver no braço a mesma forma do desenho; toque de novo para voltar à escala.</p>`;
   box.querySelectorAll('[data-er]').forEach(b => b.onclick = () => { state.escreg = b.dataset.er; keepScroll(renderEscalas); });
@@ -1863,13 +1863,20 @@ function setTab(t) {
   document.title = `${title} · Braço e Escalas`;
   try { history.replaceState(null, '', '#' + t); } catch {}
   state.tab = t;
+  // cada tela (Escalas, Campos, Arpejo) guarda a sua própria nota: mudar numa não mexe nas outras
+  if (state.roots[t] != null && state.roots[t] !== state.root) { state.root = state.roots[t]; $('root').value = state.root; refreshDropdowns(); }
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
   Object.keys(TAB_INFO).forEach(x => $('tab-' + x).hidden = x !== t);
   $('root').closest('.bar').hidden = !['escalas', 'campos', 'arpejo'].includes(t);
   render(); window.scrollTo(0, 0); nowBar();
 }
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => setTab(b.dataset.tab));
-$('root').onchange = e => { state.akey = null; state.root = +e.target.value; state.sel = null; state.fsel = null; render(); };
+$('root').onchange = e => {
+  state.root = +e.target.value;
+  if (state.roots[state.tab] != null) state.roots[state.tab] = state.root;
+  if (state.tab === 'arpejo') state.akey = null; else if (state.tab === 'campos') state.fsel = null; else state.sel = null;
+  render();
+};
 $('sharps').onchange = e => { state.sharps = e.target.checked; fillRoots(); render(); };
 $('all').onchange = e => { state.all = e.target.checked; render(); };
 $('hide').onchange = e => { state.hide = e.target.value === '1'; state.revealed.clear(); render(); };
@@ -1926,7 +1933,7 @@ function segmentize(id) {
 }
 // escolhas de cada tela guardadas neste aparelho: trocar de tela, fechar ou recarregar e voltar tudo como estava
 const SAVE_KEY = 'braco-estado';
-const SAVE_TOP = ['tab', 'root', 'scale', 'sharps', 'ereg', 'eonce', 'escreg', 'croot', 'ctype', 'fkind', 'freg', 'atype', 'areg', 'aonce', 'aspeed', 'akey', 'sv', 'sspeed', 'sloop'];
+const SAVE_TOP = ['tab', 'root', 'roots', 'schordKey', 'scale', 'sharps', 'ereg', 'eonce', 'escreg', 'schord', 'sel', 'fsel', 'fshape', 'cvoice', 'croot', 'ctype', 'fkind', 'freg', 'atype', 'areg', 'aonce', 'aspeed', 'akey', 'sv', 'sspeed', 'sloop'];
 const SAVE_SUB = { cf: null, g: ['pos', 'limit'], p: ['playing', 'ed', 'pos'], b: ['playing', 'pausada', 'player', 'link', 'msg', 'fonte', 'mudo', 'played', 'curKey', 'nome'], m: ['ed', 'msg', 'draft', 'from', 'delArm', 'clearArm', 'dropArm', 'q'] };
 const sameType = (a, b) => a === null || a === undefined || typeof a === typeof b;
 function saveState() {
@@ -1950,6 +1957,8 @@ function loadState() {
   }
   if (!SCALES[state.scale]) state.scale = 'Maior';
   if (!(state.root >= 0 && state.root < 12)) state.root = 5;
+  if (!state.roots || typeof state.roots !== 'object') state.roots = {};
+  for (const k of ['escalas', 'campos', 'arpejo']) if (!(state.roots[k] >= 0 && state.roots[k] < 12)) state.roots[k] = state.root;
   if (state.m && state.m.sel && !(state.m.sel.src === 'mine' || SONGS.some(x => x.id === state.m.sel.id))) state.m.sel = { src: 'ready', id: SONGS[0].id };
   $('sharps').checked = state.sharps;
   const setV = (id, v) => { const e = $(id); if (e && v != null && [...e.options].some(x => x.value === String(v))) e.value = String(v); };
@@ -1958,6 +1967,7 @@ function loadState() {
   setV('gkind', state.g.kind); setV('gtri', state.g.tri); setV('gset', state.g.set); setV('glabels', state.g.labels);
   setV('pmode', state.p.mode); setV('plabels', state.p.labels);
 }
+state.roots = { escalas: state.root, campos: state.root, arpejo: state.root };
 loadState();
 let saveTimer = null;
 const saveSoon = () => { clearTimeout(saveTimer); saveTimer = setTimeout(saveState, 300); };

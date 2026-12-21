@@ -117,7 +117,7 @@ test('acordes de escalas sem campo harmônico (pentatônicas e blues)', () => {
   assert.equal(ch(0, 'Maior'), 'C Dm Em F G Am B°'); // 7 notas: o campo harmônico
   assert.equal(ch(0, 'Pentatônica Maior'), 'C Dm Em G Am'); // um para cada nota, da escala Maior
   assert.equal(ch(9, 'Pentatônica Menor'), 'Am C Dm Em G'); // um para cada nota, da escala Menor
-  assert.equal(ch(9, 'Blues'), 'A7 D7 E7');
+  assert.equal(ch(9, 'Blues'), 'A7 C7 D7 Eb7 E7 G7');
   for (const name of ['Pentatônica Maior', 'Pentatônica Menor'])
     for (let r = 0; r < 12; r++) {
       const ns = scaleNotes(r, name), cs = scaleChords(r, name, true);
@@ -164,6 +164,9 @@ test('escalas novas das folhas (nº 1 a 27): notas em C, graus e explicação', 
   assert.equal(harmonicField(0, 'Menor Cigana', false), null); // tem acorde fora dos 4 tipos: sem campo harmônico
   assert.equal(scaleChords(0, 'Pentatônica m6', false).map(c => c.chord).join(' '), 'Cm Eb F Gm A°'); // vem da Dórica
   assert.deepEqual(scaleChords(0, 'Cromática', false), []);
+  // escalas de 8 notas: a nota de passagem também tem acorde (em Dó, o B°)
+  for (const n of ['Bebop Dominante', 'Melodórica', 'Harmoeólia']) assert.equal(scaleChords(0, n, true).map(c => c.chord).pop(), 'B°', n);
+  assert.equal(scaleChords(0, 'Blues', false).map(c => c.roman).join(' '), 'I7 bIII7 IV7 bV7 V7 bVII7');
   // sem escala de origem: para cada nota, o 1º acorde só com notas da escala
   assert.equal(scaleChords(0, 'Tom Inteiro (Hexafônica)', false).map(c => c.chord).join(' '), 'C+ D+ E+ F#+ G#+ Bb+');
   assert.equal(scaleChords(0, 'Menor Cigana', false).map(c => c.chord).join(' '), 'Cm G/D Eb+ B/F# G Ab B'); // nota sem acorde próprio ganha um acorde da escala invertido
