@@ -1940,7 +1940,7 @@ function segmentize(id) {
 }
 // escolhas de cada tela guardadas neste aparelho: trocar de tela, fechar ou recarregar e voltar tudo como estava
 const SAVE_KEY = 'braco-estado';
-const SAVE_TOP = ['tab', 'scrolls', 'root', 'roots', 'schordKey', 'scale', 'sharps', 'ereg', 'eonce', 'escreg', 'schord', 'sel', 'fsel', 'fshape', 'cvoice', 'croot', 'ctype', 'fkind', 'freg', 'atype', 'areg', 'aonce', 'aspeed', 'akey', 'sv', 'sspeed', 'sloop'];
+const SAVE_TOP = ['tab', 'scrolls', 'hide', 'root', 'roots', 'schordKey', 'scale', 'sharps', 'ereg', 'eonce', 'escreg', 'schord', 'sel', 'fsel', 'fshape', 'cvoice', 'croot', 'ctype', 'fkind', 'freg', 'atype', 'areg', 'aonce', 'aspeed', 'akey', 'sv', 'sspeed', 'sloop'];
 const SAVE_SUB = { cf: null, g: ['pos', 'limit'], p: ['playing', 'ed', 'pos'], b: ['playing', 'pausada', 'player', 'link', 'msg', 'fonte', 'mudo', 'played', 'curKey', 'nome'], m: ['ed', 'msg', 'draft', 'from', 'delArm', 'clearArm', 'dropArm', 'q'] };
 const sameType = (a, b) => a === null || a === undefined || typeof a === typeof b;
 function saveState() {
@@ -1970,7 +1970,7 @@ function loadState() {
   if (state.m && state.m.sel && !(state.m.sel.src === 'mine' || SONGS.some(x => x.id === state.m.sel.id))) state.m.sel = { src: 'ready', id: SONGS[0].id };
   $('sharps').checked = state.sharps;
   const setV = (id, v) => { const e = $(id); if (e && v != null && [...e.options].some(x => x.value === String(v))) e.value = String(v); };
-  setV('ereg', state.ereg); setV('eonce', state.eonce); setV('areg', state.areg); setV('aonce', state.aonce); setV('aspeed', state.aspeed);
+  setV('hide', state.hide ? '1' : '0'); setV('ereg', state.ereg); setV('eonce', state.eonce); setV('areg', state.areg); setV('aonce', state.aonce); setV('aspeed', state.aspeed);
   setV('region', state.cf.region); setV('copen', state.cf.open); setV('cbarre', state.cf.barre); setV('cbass', state.cf.bass); setV('cmin', state.cf.min);
   setV('gkind', state.g.kind); setV('gtri', state.g.tri); setV('gset', state.g.set); setV('glabels', state.g.labels);
   setV('pmode', state.p.mode); setV('plabels', state.p.labels);
